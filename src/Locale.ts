@@ -5,6 +5,9 @@ import { Intent } from './Intent';
 import { SlotType } from './SlotType';
 import { Stack } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import { AssistedNluSettings } from './AssistedNlu';
+import { SpeechDetectionSensitivity } from './Speech';
+import { assistedNluToCdk } from './utils/assistedNlu';
 
 export declare type VoiceEngine =
   | 'generative'
@@ -38,11 +41,26 @@ export interface LocaleProps {
   readonly codeHook?: LocaleCodeHook;
   /**
    * Bedrock foundation model ARN for speech (e.g. Amazon Nova Sonic).
-   * When set, voiceSettings is omitted and unifiedSpeechSettings is applied via
-   * a CloudFormation property override in the parent Bot construct.
+   * When set, voiceSettings is omitted and unifiedSpeechSettings is set instead,
+   * so the model both hears and speaks for the bot.
+   * Use `SpeechFoundationModel.novaSonic(scope)` for Amazon Nova 2 Sonic in the stack's region.
    * Example: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-sonic-v1:0'
    */
   readonly speechFoundationModelArn?: string;
+  /**
+   * Use an LLM to pick intents and fill slots (assisted NLU), and to ask a
+   * clarifying question when an utterance could match several intents.
+   * Give every intent a `description`: it is the LLM's main signal.
+   *
+   * @default assisted NLU off
+   */
+  readonly assistedNlu?: AssistedNluSettings;
+  /**
+   * How much background noise voice activity detection tolerates.
+   *
+   * @default the Lex default (SpeechDetectionSensitivity.DEFAULT)
+   */
+  readonly speechDetectionSensitivity?: SpeechDetectionSensitivity;
   /**
    * Override the initialResponseSetting on the auto-generated FallbackIntent.
    */
@@ -81,6 +99,8 @@ export class Locale {
    */
   codeHook?: LocaleCodeHook;
   speechFoundationModelArn?: string;
+  assistedNlu?: AssistedNluSettings;
+  speechDetectionSensitivity?: SpeechDetectionSensitivity;
   fallbackIntentInitialResponseSetting?: CfnBot.InitialResponseSettingProperty;
 
   constructor(props: LocaleProps) {
@@ -93,6 +113,8 @@ export class Locale {
     this.slotTypes = props.slotTypes;
     this.codeHook = props.codeHook;
     this.speechFoundationModelArn = props.speechFoundationModelArn;
+    this.assistedNlu = props.assistedNlu;
+    this.speechDetectionSensitivity = props.speechDetectionSensitivity;
     this.fallbackIntentInitialResponseSetting = props.fallbackIntentInitialResponseSetting;
   }
 
@@ -114,6 +136,10 @@ export class Locale {
               voiceId: this.voiceId,
             },
           }
+        : undefined,
+      speechDetectionSensitivity: this.speechDetectionSensitivity,
+      generativeAiSettings: this.assistedNlu
+        ? assistedNluToCdk(this.assistedNlu)
         : undefined,
       slotTypes: (this.slotTypes ?? []).map((s) => s.toCdk()),
       intents: [

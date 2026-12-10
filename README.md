@@ -137,6 +137,67 @@ new Bot(stack, 'BookingBot', {
 });
 ```
 
+## LLM-based NLU (assisted NLU)
+
+Lex can use an LLM, managed by Lex, to pick the intent and fill slots on each turn, instead of matching sample utterances. It handles typos, odd phrasing and several values in one sentence, and it is included in standard Lex pricing. Turn it on per locale with `assistedNlu`:
+
+```typescript
+import { AssistedNluMode, Bot, Intent, Locale } from '@cxbuilder/aws-lex';
+
+new Bot(stack, 'ServiceBot', {
+  name: 'service-bot',
+  locales: [
+    new Locale({
+      localeId: 'en_US',
+      voiceId: 'Joanna',
+      assistedNlu: {
+        mode: AssistedNluMode.PRIMARY, // the default
+        maxDisambiguationIntents: 3,
+        disambiguationMessage: 'I can help with a few things. Which did you mean?',
+      },
+      intents: [
+        new Intent({
+          name: 'ChangeAddress',
+          description: 'Intent to change the mailing address on an account',
+          displayName: 'Change my address',
+          utterances: ['I moved', 'update my address'],
+        }),
+        new Intent({
+          name: 'CheckStatus',
+          description: 'Intent to check the status of an open application',
+          displayName: 'Check my application',
+          utterances: ['where is my application'],
+        }),
+      ],
+    }),
+  ],
+});
+```
+
+- **Mode.** `PRIMARY` sends every turn to the LLM; AWS recommends it for new bots and bots with fewer than 20 sample utterances per intent. `FALLBACK` runs traditional NLU first and calls the LLM only when confidence is low, the input would hit `FallbackIntent`, or a slot is not captured; use it for a bot that already performs well.
+- **Clarifying questions.** With `assistedNlu` set, the bot asks a clarifying question when an utterance could match several intents (intent disambiguation), offering up to `maxDisambiguationIntents` (2 to 5, default 3) intents by their `displayName`. Set `clarifyAmbiguousIntents: false` to turn it off.
+- **Descriptions are the prompt.** The LLM reads intent and slot names and `description`s, not just utterances. Start each intent description with "Intent to", keep one action per intent, and avoid overlap between intents. `Bot` warns at synth when an assisted-NLU locale has an intent with no description, or a locale assisted NLU does not support.
+- Lex's newer **Dialog Manager** mode (the LLM also decides the next step) is not in CloudFormation yet, so this library cannot set it.
+
+See [Assisted NLU](https://docs.aws.amazon.com/lexv2/latest/dg/assisted-nlu.html) and [Intent Disambiguation](https://docs.aws.amazon.com/lexv2/latest/dg/generative-intent-disambiguation.html).
+
+## Agentic voice (Amazon Nova Sonic)
+
+Set `speechFoundationModelArn` on a locale to have a Bedrock speech-to-speech model hear and speak for the bot instead of Amazon Polly. `SpeechFoundationModel.novaSonic(scope)` gives the Amazon Nova 2 Sonic ARN in the stack's region and partition. `speechDetectionSensitivity` tunes how much background noise voice activity detection tolerates. Both combine with `assistedNlu`.
+
+```typescript
+import { SpeechDetectionSensitivity, SpeechFoundationModel } from '@cxbuilder/aws-lex';
+
+new Locale({
+  localeId: 'en_US',
+  voiceId: 'matthew',
+  speechFoundationModelArn: SpeechFoundationModel.novaSonic(stack),
+  speechDetectionSensitivity: SpeechDetectionSensitivity.HIGH_NOISE_TOLERANCE,
+  assistedNlu: {},
+  intents: [/* ... */],
+});
+```
+
 ## Architecture
 
 The library uses a class-based approach with the following main components:
@@ -285,6 +346,7 @@ new ConnectAgentBot(stack, 'AgentBot', {
 - `localeId` (required): Lex locale identifier (e.g. `en_US`)
 - `voiceId` (optional): Amazon Polly voice ID
 - `speechFoundationModelArn` (optional): Bedrock foundation model ARN for speech. Defaults to `amazon.nova-2-sonic-v1:0` in the stack's region
+- `speechDetectionSensitivity` (optional): `SpeechDetectionSensitivity` for noisy callers. Defaults to the Lex default
 
 ### What it configures automatically
 

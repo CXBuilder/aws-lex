@@ -2,15 +2,24 @@ import { Stack } from 'aws-cdk-lib';
 import { Effect, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { CfnBot } from 'aws-cdk-lib/aws-lex';
 import { Construct } from 'constructs';
-import { Bot, Intent, Locale } from '.';
+import { Bot } from './Bot';
+import { Intent } from './Intent';
+import { Locale } from './Locale';
+import { SpeechDetectionSensitivity, SpeechFoundationModel } from './Speech';
 
 export interface ConnectAgentBotLocale {
   readonly localeId: string;
   readonly voiceId?: string;
   /**
-   * @default amazon.nova-2-sonic-v1:0
+   * @default amazon.nova-2-sonic-v1:0 in the stack's region
    */
   readonly speechFoundationModelArn?: string;
+  /**
+   * How much background noise voice activity detection tolerates.
+   *
+   * @default the Lex default
+   */
+  readonly speechDetectionSensitivity?: SpeechDetectionSensitivity;
 }
 
 export interface ConnectAgentBotProps {
@@ -56,11 +65,13 @@ export class ConnectAgentBot extends Bot {
         ({
           localeId,
           voiceId,
-          speechFoundationModelArn = `arn:aws:bedrock:${Stack.of(scope).region}::foundation-model/amazon.nova-2-sonic-v1:0`,
+          speechFoundationModelArn = SpeechFoundationModel.novaSonic(scope),
+          speechDetectionSensitivity,
         }) =>
           new Locale({
             localeId,
             speechFoundationModelArn,
+            speechDetectionSensitivity,
             voiceId,
             fallbackIntentInitialResponseSetting,
             intents: [qInConnectIntent],

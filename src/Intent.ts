@@ -4,6 +4,19 @@ import { CfnBot } from 'aws-cdk-lib/aws-lex';
 export interface IntentProps {
   readonly name: string;
   /**
+   * What the intent is for. With assisted NLU this is a prompt to the LLM and its
+   * main signal for picking the intent, so write it as "Intent to <verb> <object>",
+   * for example "Intent to change the mailing address on an account".
+   */
+  readonly description?: string;
+  /**
+   * The name callers see or hear when the bot asks a clarifying question
+   * (intent disambiguation), for example "Change my address".
+   *
+   * @default the intent name
+   */
+  readonly displayName?: string;
+  /**
    * Sample utterances for this intent.
    * Optional when parentIntentSignature is provided (built-in intents).
    */
@@ -27,6 +40,8 @@ export interface IntentProps {
 
 export class Intent {
   name: string;
+  description?: string;
+  displayName?: string;
   utterances?: string[];
   parentIntentSignature?: string;
   /**
@@ -65,6 +80,8 @@ export class Intent {
     }
 
     this.name = props.name;
+    this.description = props.description;
+    this.displayName = props.displayName;
     this.utterances = props.utterances;
     this.parentIntentSignature = props.parentIntentSignature;
     this.slots = props.slots;
@@ -81,6 +98,8 @@ export class Intent {
   ): CfnBot.IntentProperty {
     return {
       name: this.name,
+      description: this.description,
+      displayName: this.displayName,
       dialogCodeHook: { enabled: dialogCodeHook },
       fulfillmentCodeHook: {
         enabled: fulfillmentCodeHook,
