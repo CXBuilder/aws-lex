@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.5.0 (2026-12-10)
+
+- sam.frederick
+  - Added `assistedNlu` on `Locale`: LLM-based intent classification and slot filling (Primary or Fallback mode), with clarifying questions when an utterance matches several intents. `Bot` warns at synth about intents with no description and unsupported locales.
+  - Added `description` and `displayName` on `Intent`; Lex's LLM reads the description, and clarifying questions use the display name.
+  - Added `speechDetectionSensitivity` on `Locale` and `ConnectAgentBot` locales, and `SpeechFoundationModel.novaSonic(scope)` for the Amazon Nova 2 Sonic ARN in the stack's region and partition.
+
 ## 1.4.4 (2026-11-02)
 
 - sam.frederick

@@ -1,4 +1,4 @@
-import { CfnTag } from 'aws-cdk-lib';
+import { Annotations, CfnTag } from 'aws-cdk-lib';
 import { IRole } from 'aws-cdk-lib/aws-iam';
 import { CfnBot, CfnBotAlias, CfnBotVersion } from 'aws-cdk-lib/aws-lex';
 import { Construct } from 'constructs';
@@ -167,6 +167,8 @@ export class Bot extends Construct {
       conversationLogSettings: this.conversationLogSettings('live'),
     });
 
+    this.warnOnAssistedNluGaps();
+
     // Allow bot alias to invoke function(s)
     props.locales.forEach((l) => l.addPermission(this, this.cfnBot.ref));
 
@@ -198,6 +200,34 @@ export class Bot extends Construct {
    */
   get botAliasId(): string {
     return this.cfnBotAlias.attrBotAliasId;
+  }
+
+  /**
+   * Assisted NLU reads intent descriptions as its prompt and runs only in some locales.
+   * Neither gap fails a deploy, so warn at synth.
+   */
+  private warnOnAssistedNluGaps(): void {
+    const supported = /^(en_|es_|pt_|ca_|fr_|it_|de_|zh_|ja_JP$|ko_KR$)/;
+    for (const locale of this.props.locales) {
+      if (!locale.assistedNlu) {
+        continue;
+      }
+      if (!supported.test(locale.localeId)) {
+        Annotations.of(this).addWarningV2(
+          '@cxbuilder/aws-lex:assistedNluLocale',
+          `Assisted NLU is not available in locale ${locale.localeId}; see https://docs.aws.amazon.com/lexv2/latest/dg/assisted-nlu.html`
+        );
+      }
+      const undescribed = (locale.intents ?? [])
+        .filter((i) => !i.parentIntentSignature && !i.description)
+        .map((i) => i.name);
+      if (undescribed.length) {
+        Annotations.of(this).addWarningV2(
+          '@cxbuilder/aws-lex:assistedNluDescription',
+          `Locale ${locale.localeId} uses assisted NLU, but these intents have no description, which is the LLM's main signal: ${undescribed.join(', ')}`
+        );
+      }
+    }
   }
 
   private botAliasLocaleSettings(): CfnBotAlias.BotAliasLocaleSettingsItemProperty[] {
