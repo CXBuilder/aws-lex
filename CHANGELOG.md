@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.6.0 (2026-12-23)
+
+- sam.frederick
+  - Added `ConnectLexPreflight`, a read-only check that an Amazon Connect instance is ready for bots that use AI agents: the IAM policies behind Lex Bot Management, and `lex:RecognizeMessageAsync` on each bot alias when message streaming is on.
+  - Added `Bot.grantRuntime`, `Bot.addAlias` (more aliases, pinned versions) and `retainVersions`.
+  - Added `Message` for SSML, image cards, custom payloads and variations, and `PromptInput` for keypad input and timeouts, on slots and intents.
+  - Added `SlotType.regex`, `SlotType.composite` and `useValuesAsCustomVocabulary`; on `Slot`, `obfuscate`, `defaultValues` and `subSlots`.
+  - Added `customVocabulary` and `audioFiller` on `Locale`; `audioFiller` on `ConnectAgentBot` locales.
+  - Added `AssistedNluMode.DIALOG_MANAGER`.
+  - Added `textLogs` and `audioKmsKey` on `Bot`. With `audioBucket`, the bot role now gets write access to the bucket.
+  - Added `BotDefinitionFile` to create a bot from a Lex export.
+
 ## 1.5.0 (2026-12-10)
 
 - sam.frederick

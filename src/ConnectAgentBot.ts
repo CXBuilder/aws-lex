@@ -2,6 +2,7 @@ import { Stack } from 'aws-cdk-lib';
 import { Effect, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { CfnBot } from 'aws-cdk-lib/aws-lex';
 import { Construct } from 'constructs';
+import { AudioFillerSettings } from './AudioFiller';
 import { Bot } from './Bot';
 import { Intent } from './Intent';
 import { Locale } from './Locale';
@@ -20,6 +21,12 @@ export interface ConnectAgentBotLocale {
    * @default the Lex default
    */
   readonly speechDetectionSensitivity?: SpeechDetectionSensitivity;
+  /**
+   * Sound to play while the caller waits for the AI agent.
+   *
+   * @default silence
+   */
+  readonly audioFiller?: AudioFillerSettings;
 }
 
 export interface ConnectAgentBotProps {
@@ -67,6 +74,7 @@ export class ConnectAgentBot extends Bot {
           voiceId,
           speechFoundationModelArn = SpeechFoundationModel.novaSonic(scope),
           speechDetectionSensitivity,
+          audioFiller,
         }) =>
           new Locale({
             localeId,
@@ -74,6 +82,7 @@ export class ConnectAgentBot extends Bot {
             speechDetectionSensitivity,
             voiceId,
             fallbackIntentInitialResponseSetting,
+            audioFiller,
             intents: [qInConnectIntent],
           }),
       ),

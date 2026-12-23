@@ -15,6 +15,16 @@ export enum AssistedNluMode {
    * Use it for an existing bot that already performs well.
    */
   FALLBACK = 'Fallback',
+  /**
+   * The LLM also decides the next step of the conversation: what to ask and how to respond.
+   * Leave prompts out of slots and intents, because Lex plays a configured prompt word for word.
+   *
+   * A named alias such as `live` answers only when the account has an Amazon Connect instance
+   * on Amazon Connect Customer (unlimited AI) pricing. The test alias works without it.
+   *
+   * @see https://docs.aws.amazon.com/lexv2/latest/dg/generative-llm-dialog-management.html
+   */
+  DIALOG_MANAGER = 'DialogManager',
 }
 
 /**

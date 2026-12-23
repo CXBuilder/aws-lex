@@ -1,8 +1,13 @@
 import { Annotations, CfnTag } from 'aws-cdk-lib';
-import { IRole } from 'aws-cdk-lib/aws-iam';
+import { Grant, IGrantable, IRole } from 'aws-cdk-lib/aws-iam';
+import { IKey } from 'aws-cdk-lib/aws-kms';
 import { CfnBot, CfnBotAlias, CfnBotVersion } from 'aws-cdk-lib/aws-lex';
 import { Construct } from 'constructs';
+import { BotAlias, BotAliasOptions } from './BotAlias';
+import { BotDefinitionFile } from './BotDefinitionFile';
 import { LexRole } from './LexRole';
+import { audioFillerToCfn } from './utils/audioFiller';
+import { grantRuntime } from './utils/grantRuntime';
 import { hashCode } from './utils/hashCode';
 import { Locale } from './Locale';
 import { ILogGroup, LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -17,14 +22,29 @@ import { CfnIntegrationAssociation } from 'aws-cdk-lib/aws-connect';
 export interface BotProps {
   /**
    * A log group will be created by default.
-   * Pass in ILogGroup to customize. Disable by passing in false.
+   * Pass in ILogGroup to customize. To turn text logs off, prefer `textLogs: false`;
+   * passing `false` here does the same.
    */
   readonly logGroup?: ILogGroup | false;
 
   /**
-   * If provided, bot will record audio
+   * Write the text of conversations to CloudWatch Logs.
+   *
+   * @default true
+   */
+  readonly textLogs?: boolean;
+
+  /**
+   * If provided, bot will record audio. The bot role gets write access to the bucket.
    */
   readonly audioBucket?: IBucket;
+
+  /**
+   * KMS key that encrypts the audio recordings. The bot role may use it to encrypt.
+   *
+   * @default the bucket's own encryption
+   */
+  readonly audioKmsKey?: IKey;
 
   /**
    * Bot name
@@ -37,6 +57,24 @@ export interface BotProps {
   readonly description?: string;
 
   readonly locales: Locale[];
+
+  /**
+   * Take the locales, intents and slots from a bot exported from Lex, for example to manage a
+   * bot built in the console as code. List each locale of the file in `locales` with its
+   * `localeId`, and `codeHook` if it uses Lambda; the file sets everything else.
+   *
+   * @default the bot is defined by `locales`
+   */
+  readonly definitionFile?: BotDefinitionFile;
+
+  /**
+   * Keep old bot versions when the bot changes, so that an alias can stay on one
+   * (`addAlias` with `version`) or go back to one. Lex keeps up to 100 versions of a bot.
+   * It protects versions from the deployment that turns it on.
+   *
+   * @default false; a new version replaces the old one
+   */
+  readonly retainVersions?: boolean;
 
   /**
    * Allows you to create a role externally.
@@ -98,7 +136,14 @@ export class Bot extends Construct {
         ? [...(props.botTags ?? []), { key: 'AmazonConnectEnabled', value: 'True' }]
         : props.botTags;
 
-    if (props.logGroup !== false) {
+    if (props.textLogs === false && props.logGroup) {
+      throw new Error(`Bot "${name}" sets a logGroup, but textLogs is false.`);
+    }
+    if (props.audioKmsKey && !props.audioBucket) {
+      throw new Error(`Bot "${name}" sets audioKmsKey without an audioBucket.`);
+    }
+
+    if (props.logGroup !== false && props.textLogs !== false) {
       // Create log group if not provided
       this.logGroup =
         props.logGroup ??
@@ -130,7 +175,9 @@ export class Bot extends Construct {
       dataPrivacy: {
         ChildDirected: false,
       },
-      botLocales: locales.map((l) => l.toCdk(nluConfidenceThreshold)),
+      ...(props.definitionFile
+        ? { botFileS3Location: this.bindDefinitionFile(props.definitionFile) }
+        : { botLocales: locales.map((l) => l.toCdk(nluConfidenceThreshold)) }),
       // Turned off because locale builds are kicked off when you create a bot version that depends on an unbuilt locale.
       // Source: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lex-bot.html#cfn-lex-bot-autobuildbotlocales
       autoBuildBotLocales: false,
@@ -142,11 +189,23 @@ export class Bot extends Construct {
       botTags,
     });
 
+    if (!props.definitionFile) {
+      locales.forEach((l, index) => {
+        if (l.audioFiller) {
+          this.cfnBot.addPropertyOverride(
+            `BotLocales.${index}.AudioFillerSettings`,
+            audioFillerToCfn(l.audioFiller)
+          );
+        }
+      });
+    }
+    this.grantAudioLogs();
+
     // A new version is created when the hash of the bot props change.
     // Old version is deleted automatically.
     this.cfnBotVersion = new CfnBotVersion(
       this,
-      `Version${hashCode(this.props)}`,
+      `Version${hashCode({ ...this.props, retainVersions: undefined })}`,
       {
         botId: this.cfnBot.attrId,
         botVersionLocaleSpecification: locales.map((l) => ({
@@ -166,6 +225,10 @@ export class Bot extends Construct {
       botVersion: this.cfnBotVersion.attrBotVersion,
       conversationLogSettings: this.conversationLogSettings('live'),
     });
+
+    if (props.retainVersions) {
+      this.cfnBotVersion.applyRemovalPolicy(RemovalPolicy.RETAIN);
+    }
 
     this.warnOnAssistedNluGaps();
 
@@ -203,6 +266,69 @@ export class Bot extends Construct {
   }
 
   /**
+   * The ARN of the `live` alias
+   */
+  get botAliasArn(): string {
+    return this.cfnBotAlias.attrArn;
+  }
+
+  /**
+   * Adds another alias, for example `beta` for testers, or one that stays on an older version.
+   * The bot always keeps its `live` alias.
+   *
+   * @param aliasName letters, digits, `-` and `_`; also the construct ID
+   */
+  public addAlias(aliasName: string, options: BotAliasOptions = {}): BotAlias {
+    if (aliasName === 'live') {
+      throw new Error(`Bot "${this.props.name}" already has an alias named live.`);
+    }
+    const { localeIds } = options;
+    const known = this.props.locales.map((l) => l.localeId);
+    const unknown = (localeIds ?? []).filter((id) => !known.includes(id));
+    if (unknown.length) {
+      throw new Error(
+        `Alias "${aliasName}" uses ${unknown.join(', ')}, but bot "${this.props.name}" has ${known.join(', ')}.`
+      );
+    }
+    return new BotAlias(this, `Alias-${aliasName}`, {
+      botId: this.cfnBot.attrId,
+      aliasName,
+      description: options.description,
+      version: options.version ?? this.cfnBotVersion.attrBotVersion,
+      localeSettings: this.botAliasLocaleSettings(localeIds),
+      conversationLogSettings:
+        options.conversationLogs === false ? undefined : this.conversationLogSettings(aliasName),
+      connectInstanceArn: options.connectInstanceArn,
+    });
+  }
+
+  /**
+   * Lets a role or function talk to the bot through the `live` alias: text, speech, streaming
+   * and session state. Amazon Connect does not need it.
+   */
+  public grantRuntime(grantee: IGrantable): Grant {
+    return grantRuntime(grantee, this.botAliasArn);
+  }
+
+  private bindDefinitionFile(file: BotDefinitionFile): CfnBot.S3LocationProperty {
+    for (const l of this.props.locales) {
+      if (l.intents?.length || l.slotTypes?.length) {
+        throw new Error(
+          `Bot "${this.props.name}" has a definitionFile, so locale ${l.localeId} cannot define intents or slotTypes.`
+        );
+      }
+    }
+    return file.toCdk(this);
+  }
+
+  /** Lex writes audio logs as the bot role, so the access must exist before the bot uses it. */
+  private grantAudioLogs(): void {
+    const { audioBucket, audioKmsKey, name } = this.props;
+    audioBucket?.grantPut(this.role, `${name}/*`).applyBefore(this.cfnBot);
+    audioKmsKey?.grant(this.role, 'kms:GenerateDataKey').applyBefore(this.cfnBot);
+  }
+
+  /**
    * Assisted NLU reads intent descriptions as its prompt and runs only in some locales.
    * Neither gap fails a deploy, so warn at synth.
    */
@@ -230,8 +356,13 @@ export class Bot extends Construct {
     }
   }
 
-  private botAliasLocaleSettings(): CfnBotAlias.BotAliasLocaleSettingsItemProperty[] {
-    return this.props.locales.map((l) => ({
+  private botAliasLocaleSettings(
+    localeIds?: string[]
+  ): CfnBotAlias.BotAliasLocaleSettingsItemProperty[] {
+    const locales = this.props.locales.filter(
+      (l) => !localeIds || localeIds.includes(l.localeId)
+    );
+    return locales.map((l) => ({
       botAliasLocaleSetting: {
         enabled: true,
         // Add code hook if lambda is provided
@@ -249,7 +380,7 @@ export class Bot extends Construct {
   private conversationLogSettings(
     aliasName: string
   ): CfnBotAlias.ConversationLogSettingsProperty | undefined {
-    const { audioBucket, name } = this.props;
+    const { audioBucket, audioKmsKey, name } = this.props;
     if (!this.logGroup && !audioBucket) {
       return;
     }
@@ -276,7 +407,7 @@ export class Bot extends Construct {
                 s3Bucket: {
                   s3BucketArn: audioBucket.bucketArn,
                   logPrefix: `${name}/${aliasName}`,
-                  // kmsKeyArn: 'todo'
+                  kmsKeyArn: audioKmsKey?.keyArn,
                 },
               },
             },

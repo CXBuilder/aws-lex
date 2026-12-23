@@ -1,6 +1,8 @@
 import { IFunction } from 'aws-cdk-lib/aws-lambda';
 import { CfnBot } from 'aws-cdk-lib/aws-lex';
 import { ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import { AudioFillerSettings } from './AudioFiller';
+import { VocabularyPhrase } from './CustomVocabulary';
 import { Intent } from './Intent';
 import { SlotType } from './SlotType';
 import { Stack } from 'aws-cdk-lib';
@@ -8,6 +10,7 @@ import { Construct } from 'constructs';
 import { AssistedNluSettings } from './AssistedNlu';
 import { SpeechDetectionSensitivity } from './Speech';
 import { assistedNluToCdk } from './utils/assistedNlu';
+import { customVocabularyToCdk } from './utils/customVocabulary';
 
 export declare type VoiceEngine =
   | 'generative'
@@ -65,6 +68,21 @@ export interface LocaleProps {
    * Override the initialResponseSetting on the auto-generated FallbackIntent.
    */
   readonly fallbackIntentInitialResponseSetting?: CfnBot.InitialResponseSettingProperty;
+  /**
+   * Phrases that speech recognition should expect, such as product names, up to 500.
+   * They help while the bot listens for an intent; for slot values, set
+   * `useValuesAsCustomVocabulary` on the `SlotType`.
+   *
+   * @default none
+   * @see https://docs.aws.amazon.com/lexv2/latest/dg/vocab.html
+   */
+  readonly customVocabulary?: VocabularyPhrase[];
+  /**
+   * Sound to play while the caller waits for the bot, an AI agent or a Lambda function to respond.
+   *
+   * @default silence
+   */
+  readonly audioFiller?: AudioFillerSettings;
 }
 
 export class Locale {
@@ -102,6 +120,8 @@ export class Locale {
   assistedNlu?: AssistedNluSettings;
   speechDetectionSensitivity?: SpeechDetectionSensitivity;
   fallbackIntentInitialResponseSetting?: CfnBot.InitialResponseSettingProperty;
+  customVocabulary?: VocabularyPhrase[];
+  audioFiller?: AudioFillerSettings;
 
   constructor(props: LocaleProps) {
     this.localeId = props.localeId;
@@ -116,6 +136,8 @@ export class Locale {
     this.assistedNlu = props.assistedNlu;
     this.speechDetectionSensitivity = props.speechDetectionSensitivity;
     this.fallbackIntentInitialResponseSetting = props.fallbackIntentInitialResponseSetting;
+    this.customVocabulary = props.customVocabulary;
+    this.audioFiller = props.audioFiller;
   }
 
   public toCdk(botNluConfidenceThreshold: number): CfnBot.BotLocaleProperty {
@@ -142,6 +164,9 @@ export class Locale {
         ? assistedNluToCdk(this.assistedNlu)
         : undefined,
       slotTypes: (this.slotTypes ?? []).map((s) => s.toCdk()),
+      customVocabulary: this.customVocabulary?.length
+        ? customVocabularyToCdk(this.localeId, this.customVocabulary)
+        : undefined,
       intents: [
         ...(this.intents ?? []).map((intent) =>
           intent.toCdk(dialogCodeHook, fulfillmentCodeHook)

@@ -1,5 +1,7 @@
 import { Slot } from './Slot';
 import { CfnBot } from 'aws-cdk-lib/aws-lex';
+import { Message, PromptInput } from './Message';
+import { pickMessages, promptToCdk } from './utils/messages';
 
 export interface IntentProps {
   readonly name: string;
@@ -31,6 +33,28 @@ export interface IntentProps {
   readonly confirmationFailurePrompt?: string;
   readonly fulfillmentPrompt?: string;
   readonly fulfillmentFailurePrompt?: string;
+  /**
+   * Like `confirmationPrompt`, for SSML, image cards, custom payloads or variations.
+   */
+  readonly confirmationMessages?: Message[];
+  /**
+   * Like `confirmationFailurePrompt`, for SSML, image cards, custom payloads or variations.
+   */
+  readonly confirmationFailureMessages?: Message[];
+  /**
+   * Like `fulfillmentPrompt`, for SSML, image cards, custom payloads or variations.
+   */
+  readonly fulfillmentMessages?: Message[];
+  /**
+   * Like `fulfillmentFailurePrompt`, for SSML, image cards, custom payloads or variations.
+   */
+  readonly fulfillmentFailureMessages?: Message[];
+  /**
+   * How the bot listens for the answer to the confirmation: keypad input and timeouts.
+   *
+   * @default the Lex defaults
+   */
+  readonly confirmationInput?: PromptInput;
   /**
    * ARN of the Amazon Q in Connect assistant.
    * Required when parentIntentSignature is 'AMAZON.QInConnectIntent'.
@@ -71,6 +95,12 @@ export class Intent {
 
   qInConnectAssistantArn?: string;
 
+  confirmationMessages?: Message[];
+  confirmationDeclinedMessages?: Message[];
+  fulfillmentMessages?: Message[];
+  fulfillmentFailureMessages?: Message[];
+  confirmationInput?: PromptInput;
+
   constructor(props: IntentProps) {
     if (!props.parentIntentSignature && !props.utterances?.length) {
       throw new Error(
@@ -90,6 +120,11 @@ export class Intent {
     this.fulfillmentPrompt = props.fulfillmentPrompt;
     this.fulfillmentFailurePrompt = props.fulfillmentFailurePrompt;
     this.qInConnectAssistantArn = props.qInConnectAssistantArn;
+    this.confirmationMessages = props.confirmationMessages;
+    this.confirmationDeclinedMessages = props.confirmationFailureMessages;
+    this.fulfillmentMessages = props.fulfillmentMessages;
+    this.fulfillmentFailureMessages = props.fulfillmentFailureMessages;
+    this.confirmationInput = props.confirmationInput;
   }
 
   public toCdk(
@@ -125,85 +160,66 @@ export class Intent {
   private getPostFulfillmentPrompt():
     | CfnBot.PostFulfillmentStatusSpecificationProperty
     | undefined {
-    if (!this.fulfillmentPrompt && !this.fulfillmentFailurePrompt) {
+    const success = this.pick(
+      'fulfillmentPrompt',
+      this.fulfillmentPrompt,
+      'fulfillmentMessages',
+      this.fulfillmentMessages
+    );
+    const failure = this.pick(
+      'fulfillmentFailurePrompt',
+      this.fulfillmentFailurePrompt,
+      'fulfillmentFailureMessages',
+      this.fulfillmentFailureMessages
+    );
+    if (!success && !failure) {
       return undefined;
     }
-
-    const response: any = {};
-
-    if (this.fulfillmentPrompt) {
-      response.successResponse = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.fulfillmentPrompt,
-              },
-            },
-          },
-        ],
-        allowInterrupt: true,
-      };
-    }
-
-    if (this.fulfillmentFailurePrompt) {
-      response.failureResponse = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.fulfillmentFailurePrompt,
-              },
-            },
-          },
-        ],
-        allowInterrupt: true,
-      };
-    }
-
-    return response as CfnBot.PostFulfillmentStatusSpecificationProperty;
+    return {
+      successResponse: success && { messageGroupsList: success, allowInterrupt: true },
+      failureResponse: failure && { messageGroupsList: failure, allowInterrupt: true },
+    };
   }
 
   private getIntentConfirmationSetting():
     | CfnBot.IntentConfirmationSettingProperty
     | undefined {
-    if (!this.confirmationPrompt && !this.confirmationDeclinedPrompt) {
+    const prompt = this.pick(
+      'confirmationPrompt',
+      this.confirmationPrompt,
+      'confirmationMessages',
+      this.confirmationMessages
+    );
+    const declined = this.pick(
+      'confirmationFailurePrompt',
+      this.confirmationDeclinedPrompt,
+      'confirmationFailureMessages',
+      this.confirmationDeclinedMessages
+    );
+    if (!prompt && !declined) {
       return undefined;
     }
-
-    const response: any = {};
-
-    if (this.confirmationPrompt) {
-      response.promptSpecification = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.confirmationPrompt,
-              },
-            },
-          },
-        ],
-        maxRetries: 3,
+    return {
+      promptSpecification:
+        prompt &&
+        promptToCdk(prompt, {
+          allowInterrupt: true,
+          maxRetries: 3,
+          input: this.confirmationInput,
+        }),
+      declinationResponse: declined && {
+        messageGroupsList: declined,
         allowInterrupt: true,
-      };
-    }
+      },
+    } as CfnBot.IntentConfirmationSettingProperty;
+  }
 
-    if (this.confirmationDeclinedPrompt) {
-      response.declinationResponse = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.confirmationDeclinedPrompt,
-              },
-            },
-          },
-        ],
-        allowInterrupt: true,
-      };
-    }
-
-    return response as CfnBot.IntentConfirmationSettingProperty;
+  private pick(
+    textName: string,
+    text: string | undefined,
+    messagesName: string,
+    messages: Message[] | undefined
+  ): CfnBot.MessageGroupProperty[] | undefined {
+    return pickMessages(`Intent "${this.name}"`, textName, text, messagesName, messages);
   }
 }
