@@ -158,6 +158,14 @@ export class Bot extends Construct {
       }
     );
 
+    locales.forEach((l) =>
+      l.speechRecognition?._allowLexToReadSecret(
+        this,
+        this.cfnBot.attrId,
+        this.cfnBotVersion
+      )
+    );
+
     // IMPORTANT: Always use a named alias in production. $LATEST alias does not support production workloads
     this.cfnBotAlias = new CfnBotAlias(this, 'Alias', {
       botAliasName: 'live',

@@ -181,7 +181,128 @@ new Bot(stack, 'ServiceBot', {
 
 See [Assisted NLU](https://docs.aws.amazon.com/lexv2/latest/dg/assisted-nlu.html) and [Intent Disambiguation](https://docs.aws.amazon.com/lexv2/latest/dg/generative-intent-disambiguation.html).
 
-## Agentic voice (Amazon Nova Sonic)
+## Speech recognition
+
+Choose how a locale hears the caller with `speechRecognition`:
+
+| Setting | What it does |
+| --- | --- |
+| not set, or `SpeechRecognition.AMAZON` | Amazon speech recognition with no preference. Lex uses its default, which is Standard today. |
+| `SpeechRecognition.STANDARD` | The Amazon Standard model. |
+| `SpeechRecognition.NEURAL` | The Amazon Neural model. Better with accents, natural speech and background noise. |
+| `SpeechRecognition.ADVANCED` | The model Amazon Connect agentic voice requires. |
+| `SpeechRecognition.deepgram({...})` | Deepgram, using your own Deepgram account. |
+
+To have one model both hear and speak, set `speechFoundationModelArn` instead (see [Speech-to-speech](#speech-to-speech-amazon-nova-sonic)). Lex rejects a locale with both, so this library throws an error at synth.
+
+Changing the setting creates a new bot version and moves the `live` alias to it.
+
+### TypeScript
+
+```typescript
+import { ConnectAgentBot, Locale, SpeechRecognition } from '@cxbuilder/aws-lex';
+
+new Locale({
+  localeId: 'en_US',
+  voiceId: 'Joanna',
+  speechRecognition: SpeechRecognition.NEURAL,
+  intents: [/* ... */],
+});
+
+// An AI agent that uses Amazon Connect agentic voice
+new ConnectAgentBot(stack, 'AgentBot', {
+  name: 'my-agent-bot',
+  assistantArn,
+  connectInstanceArn,
+  locales: [{ localeId: 'en_US', speechRecognition: SpeechRecognition.ADVANCED }],
+});
+```
+
+### Python
+
+```python
+from cxbuilder_aws_lex import (
+    ConnectAgentBot,
+    ConnectAgentBotLocale,
+    Locale,
+    SpeechRecognition,
+)
+
+Locale(
+    locale_id="en_US",
+    voice_id="Joanna",
+    speech_recognition=SpeechRecognition.NEURAL,
+    intents=[...],
+)
+
+# An AI agent that uses Amazon Connect agentic voice
+ConnectAgentBot(
+    self,
+    "AgentBot",
+    name="my-agent-bot",
+    assistant_arn=assistant_arn,
+    connect_instance_arn=connect_instance_arn,
+    locales=[
+        ConnectAgentBotLocale(
+            locale_id="en_US",
+            speech_recognition=SpeechRecognition.ADVANCED,
+        )
+    ],
+)
+```
+
+### Agentic voice
+
+`ADVANCED` sets only what the bot hears. Choose the agentic voice in the flow's **Set voice** block. Your account must have Amazon Connect Customer (unlimited AI) enabled. Without it the bot still deploys, but Lex returns an error when a caller speaks. See the [agentic voice configuration guide](https://docs.aws.amazon.com/connect/latest/adminguide/agentic-voice-configuration-guide.html).
+
+### Deepgram
+
+Store the API token in Secrets Manager as `{"apiToken": "..."}`, encrypted with your own KMS key. Lex cannot use the default `aws/secretsmanager` key.
+
+```typescript
+import { Key } from 'aws-cdk-lib/aws-kms';
+import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
+
+// Put the token in the secret after you deploy it
+const apiTokenSecret = new Secret(stack, 'DeepgramToken', {
+  encryptionKey: new Key(stack, 'DeepgramKey'),
+});
+
+new Locale({
+  localeId: 'en_US',
+  voiceId: 'Joanna',
+  speechRecognition: SpeechRecognition.deepgram({
+    apiTokenSecret,
+    modelId: 'nova-3', // optional
+  }),
+  intents: [/* ... */],
+});
+```
+
+```python
+from aws_cdk import aws_kms as kms, aws_secretsmanager as secretsmanager
+
+# Put the token in the secret after you deploy it
+api_token_secret = secretsmanager.Secret(
+    self, "DeepgramToken", encryption_key=kms.Key(self, "DeepgramKey")
+)
+
+Locale(
+    locale_id="en_US",
+    voice_id="Joanna",
+    speech_recognition=SpeechRecognition.deepgram(
+        api_token_secret=api_token_secret,
+        model_id="nova-3",  # optional
+    ),
+    intents=[...],
+)
+```
+
+Lex reads the secret as the service `lex.amazonaws.com`, not as the bot role. For a secret and key created in your CDK app, the bot adds the permissions to their resource policies. CDK cannot change the policies of an imported secret or key, so you get a warning at synth. Add these permissions yourself for `lex.amazonaws.com`: `secretsmanager:GetSecretValue` on the secret and `kms:Decrypt` on its key. AWS shows an example policy in [Setting up Deepgram](https://docs.aws.amazon.com/lexv2/latest/dg/customizing-speech-deepgram-setup.html).
+
+Import a secret by its full ARN (`Secret.fromSecretCompleteArn`), because Lex needs the 6-character suffix.
+
+## Speech-to-speech (Amazon Nova Sonic)
 
 Set `speechFoundationModelArn` on a locale to have a Bedrock speech-to-speech model hear and speak for the bot instead of Amazon Polly. `SpeechFoundationModel.novaSonic(scope)` gives the Amazon Nova 2 Sonic ARN in the stack's region and partition. `speechDetectionSensitivity` tunes how much background noise voice activity detection tolerates. Both combine with `assistedNlu`.
 
@@ -345,7 +466,8 @@ new ConnectAgentBot(stack, 'AgentBot', {
 
 - `localeId` (required): Lex locale identifier (e.g. `en_US`)
 - `voiceId` (optional): Amazon Polly voice ID
-- `speechFoundationModelArn` (optional): Bedrock foundation model ARN for speech. Defaults to `amazon.nova-2-sonic-v1:0` in the stack's region
+- `speechFoundationModelArn` (optional): Bedrock foundation model ARN for speech. Defaults to `amazon.nova-2-sonic-v1:0` in the stack's region, unless `speechRecognition` is set
+- `speechRecognition` (optional): `SpeechRecognition` model that hears the caller, in place of speech-to-speech. Use `SpeechRecognition.ADVANCED` for Amazon Connect agentic voice
 - `speechDetectionSensitivity` (optional): `SpeechDetectionSensitivity` for noisy callers. Defaults to the Lex default
 
 ### What it configures automatically

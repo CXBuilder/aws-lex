@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.6.0 (2026-12-23)
+
+- sam.frederick
+  - Added `speechRecognition` on `Locale` and `ConnectAgentBot` locales to choose the speech-to-text model: `SpeechRecognition.AMAZON` (no preference), `STANDARD`, `NEURAL`, `ADVANCED` (Amazon Connect agentic voice) or `SpeechRecognition.deepgram()`. `ConnectAgentBot` still defaults to Nova Sonic.
+  - For Deepgram, the bot adds the resource policies that let Lex read the API token secret and decrypt it.
+
 ## 1.5.0 (2026-12-10)
 
 - sam.frederick

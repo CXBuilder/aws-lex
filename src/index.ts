@@ -9,4 +9,5 @@ export * from './Locale';
 export * from './Slot';
 export * from './SlotType';
 export * from './Speech';
+export * from './SpeechRecognition';
 export * from './utils/throttleDeploy';

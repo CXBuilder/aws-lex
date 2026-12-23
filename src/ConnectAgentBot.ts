@@ -6,14 +6,24 @@ import { Bot } from './Bot';
 import { Intent } from './Intent';
 import { Locale } from './Locale';
 import { SpeechDetectionSensitivity, SpeechFoundationModel } from './Speech';
+import { SpeechRecognition } from './SpeechRecognition';
 
 export interface ConnectAgentBotLocale {
   readonly localeId: string;
   readonly voiceId?: string;
   /**
-   * @default amazon.nova-2-sonic-v1:0 in the stack's region
+   * Speech-to-speech model that both hears and speaks for the bot.
+   *
+   * @default amazon.nova-2-sonic-v1:0 in the stack's region, unless `speechRecognition` is set
    */
   readonly speechFoundationModelArn?: string;
+  /**
+   * The speech-to-text model that hears the caller, instead of a speech-to-speech model.
+   * Use `SpeechRecognition.ADVANCED` for Amazon Connect agentic voice.
+   *
+   * @default speech-to-speech with `speechFoundationModelArn`
+   */
+  readonly speechRecognition?: SpeechRecognition;
   /**
    * How much background noise voice activity detection tolerates.
    *
@@ -65,12 +75,16 @@ export class ConnectAgentBot extends Bot {
         ({
           localeId,
           voiceId,
-          speechFoundationModelArn = SpeechFoundationModel.novaSonic(scope),
+          speechRecognition,
+          speechFoundationModelArn = speechRecognition
+            ? undefined
+            : SpeechFoundationModel.novaSonic(scope),
           speechDetectionSensitivity,
         }) =>
           new Locale({
             localeId,
             speechFoundationModelArn,
+            speechRecognition,
             speechDetectionSensitivity,
             voiceId,
             fallbackIntentInitialResponseSetting,

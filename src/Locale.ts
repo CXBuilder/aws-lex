@@ -7,6 +7,7 @@ import { Stack } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { AssistedNluSettings } from './AssistedNlu';
 import { SpeechDetectionSensitivity } from './Speech';
+import { SpeechRecognition } from './SpeechRecognition';
 import { assistedNluToCdk } from './utils/assistedNlu';
 
 export declare type VoiceEngine =
@@ -47,6 +48,13 @@ export interface LocaleProps {
    * Example: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-sonic-v1:0'
    */
   readonly speechFoundationModelArn?: string;
+  /**
+   * The speech-to-text model that hears the caller.
+   * Cannot be combined with `speechFoundationModelArn`, where one model both hears and speaks.
+   *
+   * @default no preference; Lex uses the Standard model
+   */
+  readonly speechRecognition?: SpeechRecognition;
   /**
    * Use an LLM to pick intents and fill slots (assisted NLU), and to ask a
    * clarifying question when an utterance could match several intents.
@@ -99,6 +107,7 @@ export class Locale {
    */
   codeHook?: LocaleCodeHook;
   speechFoundationModelArn?: string;
+  speechRecognition?: SpeechRecognition;
   assistedNlu?: AssistedNluSettings;
   speechDetectionSensitivity?: SpeechDetectionSensitivity;
   fallbackIntentInitialResponseSetting?: CfnBot.InitialResponseSettingProperty;
@@ -113,12 +122,19 @@ export class Locale {
     this.slotTypes = props.slotTypes;
     this.codeHook = props.codeHook;
     this.speechFoundationModelArn = props.speechFoundationModelArn;
+    this.speechRecognition = props.speechRecognition;
     this.assistedNlu = props.assistedNlu;
     this.speechDetectionSensitivity = props.speechDetectionSensitivity;
     this.fallbackIntentInitialResponseSetting = props.fallbackIntentInitialResponseSetting;
   }
 
   public toCdk(botNluConfidenceThreshold: number): CfnBot.BotLocaleProperty {
+    if (this.speechRecognition && this.speechFoundationModelArn) {
+      throw new Error(
+        `Locale ${this.localeId} sets both speechRecognition and speechFoundationModelArn. Choose one: a speech-to-speech model such as Nova Sonic already hears the caller.`
+      );
+    }
+
     const dialogCodeHook = this.codeHook?.dialog ?? false;
     const fulfillmentCodeHook = this.codeHook?.fulfillment ?? false;
 
@@ -137,6 +153,7 @@ export class Locale {
             },
           }
         : undefined,
+      speechRecognitionSettings: this.speechRecognition?._toCdk(),
       speechDetectionSensitivity: this.speechDetectionSensitivity,
       generativeAiSettings: this.assistedNlu
         ? assistedNluToCdk(this.assistedNlu)

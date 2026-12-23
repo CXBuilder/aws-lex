@@ -9012,7 +9012,7 @@
     "stability": "stable"
   },
   "homepage": "https://cxbuilder.ai",
-  "jsiiVersion": "5.9.44",
+  "jsiiVersion": "5.9.67",
   "keywords": [
     "aws",
     "cdk",
@@ -9034,11 +9034,12 @@
         "hasDefaultInterfaces": true
       }
     },
+    "tscOutDir": "dist",
     "tscRootDir": "src"
   },
   "name": "@cxbuilder/aws-lex",
   "readme": {
-    "markdown": "# @cxbuilder/aws-lex\n\n[![CI/CD Pipeline](https://github.com/cxbuilder/aws-lex/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/cxbuilder/aws-lex/actions/workflows/ci-cd.yml)\n[![npm version](https://badge.fury.io/js/@cxbuilder%2Faws-lex.svg)](https://badge.fury.io/js/@cxbuilder%2Faws-lex)\n[![PyPI version](https://badge.fury.io/py/cxbuilder-aws-lex.svg)](https://badge.fury.io/py/cxbuilder-aws-lex)\n[![View on Construct Hub](https://constructs.dev/badge?package=%40cxbuilder%2Faws-lex)](https://constructs.dev/packages/@cxbuilder/aws-lex)\n\n## Overview\n\nThe `@cxbuilder/aws-lex` package provides higher-level (L2) constructs for AWS LexV2 bot creation using the AWS CDK. It significantly simplifies the process of building conversational interfaces with Amazon Lex by abstracting away the complexity of the AWS LexV2 L1 constructs.\n\n## Why Use This Library?\n\nAWS LexV2 L1 constructs are notoriously difficult to understand and use correctly. They require deep knowledge of the underlying CloudFormation resources and complex property structures. This library addresses these challenges by:\n\n- **Simplifying the API**: Providing an intuitive, object-oriented interface for defining bots, intents, slots, and locales\n- **Automating best practices**: Handling versioning and alias management automatically\n- **Reducing boilerplate**: Eliminating repetitive code for common bot configurations\n- **Improving maintainability**: Using classes with encapsulated transformation logic instead of complex nested objects\n\n## Key Features\n\n- **Automatic versioning**: Creates a bot version and associates it with the `live` alias when input changes\n- **Simplified intent creation**: Define intents with utterances and slots using a clean, declarative syntax\n- **Multi-locale support**: Easily create bots that support multiple languages\n- **Lambda integration**: Streamlined setup for dialog and fulfillment Lambda hooks\n- **Extensible design**: For complex use cases, you can always drop down to L1 constructs or fork the repository\n\n## Installation\n\n### Node.js\n\n```bash\nnpm install @cxbuilder/aws-lex\n```\n\n### Python\n\n```bash\npip install cxbuilder-aws-lex\n```\n\n## Quick Start\n\nCreate a simple yes/no bot with multi-language support:\n\n### TypeScript\n\n```typescript\nimport { App, Stack } from 'aws-cdk-lib';\nimport { Bot, Intent, Locale } from '@cxbuilder/aws-lex';\n\nconst app = new App();\nconst stack = new Stack(app, 'MyLexStack');\n\nnew Bot(stack, 'YesNoBot', {\n  name: 'my-yes-no-bot',\n  locales: [\n    new Locale({\n      localeId: 'en_US',\n      voiceId: 'Joanna',\n      intents: [\n        new Intent({\n          name: 'Yes',\n          utterances: ['yes', 'yeah', 'yep', 'absolutely', 'of course'],\n        }),\n        new Intent({\n          name: 'No',\n          utterances: ['no', 'nope', 'never', 'absolutely not', 'no way'],\n        }),\n      ],\n    }),\n    new Locale({\n      localeId: 'es_US',\n      voiceId: 'Lupe',\n      intents: [\n        new Intent({\n          name: 'Yes',\n          utterances: ['sí', 'claro', 'por supuesto', 'correcto', 'exacto'],\n        }),\n        new Intent({\n          name: 'No',\n          utterances: ['no', 'para nada', 'negativo', 'jamás', 'en absoluto'],\n        }),\n      ],\n    }),\n  ],\n});\n```\n\n## Advanced Example: Bot with Slots and Lambda Integration\n\n```typescript\nimport { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';\nimport { Bot, Intent, Locale, Slot } from '@cxbuilder/aws-lex';\n\nconst fulfillmentLambda = new NodejsFunction(stack, 'Handler', {\n  entry: './src/bot-handler.ts',\n});\n\nnew Bot(stack, 'BookingBot', {\n  name: 'hotel-booking-bot',\n  locales: [\n    new Locale({\n      localeId: 'en_US',\n      voiceId: 'Joanna',\n      codeHook: {\n        fn: fulfillmentLambda,\n        fulfillment: true,\n      },\n      intents: [\n        new Intent({\n          name: 'BookHotel',\n          utterances: [\n            'I want to book a room',\n            'Book a hotel for {checkInDate}',\n            'I need a room in {city}',\n          ],\n          slots: [\n            new Slot({\n              name: 'city',\n              slotTypeName: 'AMAZON.City',\n              elicitationMessages: ['Which city would you like to visit?'],\n              required: true,\n            }),\n            new Slot({\n              name: 'checkInDate',\n              slotTypeName: 'AMAZON.Date',\n              elicitationMessages: ['What date would you like to check in?'],\n              required: true,\n            }),\n          ],\n        }),\n      ],\n    }),\n  ],\n});\n```\n\n## LLM-based NLU (assisted NLU)\n\nLex can use an LLM, managed by Lex, to pick the intent and fill slots on each turn, instead of matching sample utterances. It handles typos, odd phrasing and several values in one sentence, and it is included in standard Lex pricing. Turn it on per locale with `assistedNlu`:\n\n```typescript\nimport { AssistedNluMode, Bot, Intent, Locale } from '@cxbuilder/aws-lex';\n\nnew Bot(stack, 'ServiceBot', {\n  name: 'service-bot',\n  locales: [\n    new Locale({\n      localeId: 'en_US',\n      voiceId: 'Joanna',\n      assistedNlu: {\n        mode: AssistedNluMode.PRIMARY, // the default\n        maxDisambiguationIntents: 3,\n        disambiguationMessage: 'I can help with a few things. Which did you mean?',\n      },\n      intents: [\n        new Intent({\n          name: 'ChangeAddress',\n          description: 'Intent to change the mailing address on an account',\n          displayName: 'Change my address',\n          utterances: ['I moved', 'update my address'],\n        }),\n        new Intent({\n          name: 'CheckStatus',\n          description: 'Intent to check the status of an open application',\n          displayName: 'Check my application',\n          utterances: ['where is my application'],\n        }),\n      ],\n    }),\n  ],\n});\n```\n\n- **Mode.** `PRIMARY` sends every turn to the LLM; AWS recommends it for new bots and bots with fewer than 20 sample utterances per intent. `FALLBACK` runs traditional NLU first and calls the LLM only when confidence is low, the input would hit `FallbackIntent`, or a slot is not captured; use it for a bot that already performs well.\n- **Clarifying questions.** With `assistedNlu` set, the bot asks a clarifying question when an utterance could match several intents (intent disambiguation), offering up to `maxDisambiguationIntents` (2 to 5, default 3) intents by their `displayName`. Set `clarifyAmbiguousIntents: false` to turn it off.\n- **Descriptions are the prompt.** The LLM reads intent and slot names and `description`s, not just utterances. Start each intent description with \"Intent to\", keep one action per intent, and avoid overlap between intents. `Bot` warns at synth when an assisted-NLU locale has an intent with no description, or a locale assisted NLU does not support.\n- Lex's newer **Dialog Manager** mode (the LLM also decides the next step) is not in CloudFormation yet, so this library cannot set it.\n\nSee [Assisted NLU](https://docs.aws.amazon.com/lexv2/latest/dg/assisted-nlu.html) and [Intent Disambiguation](https://docs.aws.amazon.com/lexv2/latest/dg/generative-intent-disambiguation.html).\n\n## Agentic voice (Amazon Nova Sonic)\n\nSet `speechFoundationModelArn` on a locale to have a Bedrock speech-to-speech model hear and speak for the bot instead of Amazon Polly. `SpeechFoundationModel.novaSonic(scope)` gives the Amazon Nova 2 Sonic ARN in the stack's region and partition. `speechDetectionSensitivity` tunes how much background noise voice activity detection tolerates. Both combine with `assistedNlu`.\n\n```typescript\nimport { SpeechDetectionSensitivity, SpeechFoundationModel } from '@cxbuilder/aws-lex';\n\nnew Locale({\n  localeId: 'en_US',\n  voiceId: 'matthew',\n  speechFoundationModelArn: SpeechFoundationModel.novaSonic(stack),\n  speechDetectionSensitivity: SpeechDetectionSensitivity.HIGH_NOISE_TOLERANCE,\n  assistedNlu: {},\n  intents: [/* ... */],\n});\n```\n\n## Architecture\n\nThe library uses a class-based approach with the following main components:\n\n- **Bot**: The main construct that creates the Lex bot resource\n- **Locale**: Configures language-specific settings and resources\n- **Intent**: Defines conversational intents with utterances and slots\n- **Slot**: Defines input parameters for intents\n- **SlotType**: Defines custom slot types with enumeration values\n\n## Advanced Usage\n\nWhile this library simplifies common use cases, you can still leverage the full power of AWS LexV2 for complex scenarios:\n\n- **Rich responses**: For bots that use cards and complex response types\n- **Custom dialog management**: For sophisticated conversation flows\n- **Advanced slot validation**: For complex input validation requirements\n\nIn these cases, you can either extend the library classes or drop down to the L1 constructs as needed.\n\n## Bot Replication\n\nWhen Lex replication is enabled, the Lex service automatically replicates the bot configuration to the replica region. However, the following resources are **not** automatically replicated:\n\n- Lambda handler permissions\n- Amazon Connect instance associations\n- Conversation log group configurations\n\nThe `BotReplica` construct handles creating these resources in the replica region.\n\n### Example: Multi-Region Bot Setup\n\n```typescript\nimport { App, Stack } from 'aws-cdk-lib';\nimport { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';\nimport { Bot, BotReplica, Intent, Locale } from '@cxbuilder/aws-lex';\n\nconst app = new App();\n\n// Primary region (us-east-1)\nclass EastStack extends Stack {\n  public readonly bot: Bot;\n  public readonly botHandler: NodejsFunction;\n\n  constructor(scope: App, id: string) {\n    super(scope, id, { env: { region: 'us-east-1' } });\n\n    this.botHandler = new NodejsFunction(this, 'BotHandler', {\n      entry: './src/bot-handler.ts',\n    });\n\n    this.bot = new Bot(this, 'MyBot', {\n      name: 'customer-service-bot',\n      handler: this.botHandler,\n      replicaRegions: ['us-west-2'],\n      connectInstanceArn:\n        'arn:aws:connect:us-east-1:123456789012:instance/abc123',\n      locales: [\n        new Locale({\n          localeId: 'en_US',\n          voiceId: 'Joanna',\n          intents: [\n            new Intent({\n              name: 'GetHelp',\n              utterances: ['I need help', 'Can you help me'],\n            }),\n          ],\n        }),\n      ],\n    });\n  }\n}\n\n// Replica region (us-west-2)\nclass WestStack extends Stack {\n  public readonly botHandler: NodejsFunction;\n  public readonly botReplica: BotReplica;\n\n  constructor(scope: App, id: string, eastStack: EastStack) {\n    super(scope, id, { env: { region: 'us-west-2' } });\n\n    this.botHandler = new NodejsFunction(this, 'BotHandler', {\n      entry: './src/bot-handler.ts',\n    });\n\n    this.botReplica = new BotReplica(this, 'MyBotReplica', {\n      botName: eastStack.bot.botName,\n      botId: eastStack.bot.botId,\n      botAliasId: eastStack.bot.botAliasId,\n      handler: this.botHandler,\n      connectInstanceArn:\n        'arn:aws:connect:us-west-2:123456789012:instance/abc123',\n    });\n  }\n}\n\nconst eastStack = new EastStack(app, 'EastStack');\nconst westStack = new WestStack(app, 'WestStack', eastStack);\n```\n\n### BotReplica Properties\n\n- `botName` (required): The name of the bot from the primary region\n- `botId` (required): The bot ID from the primary region\n- `botAliasId` (required): The bot alias ID from the primary region\n- `handler` (optional): Lambda function to use as the bot handler in the replica region\n- `connectInstanceArn` (optional): ARN of the Amazon Connect instance to associate with the bot\n- `logGroup` (optional): Set to `false` to disable automatic log group creation (default: `true`)\n\n## ConnectAgentBot\n\n`ConnectAgentBot` is a purpose-built construct that wires an Amazon Lex bot to **Amazon Q in Connect** (formerly Amazon Wisdom). It configures the `AMAZON.QInConnectIntent` automatically and grants the bot role the IAM permissions required to create and query Q in Connect sessions — so you only need to supply your assistant ARN and locale settings.\n\n### When to use\n\nUse `ConnectAgentBot` when you want an Amazon Connect contact flow to hand off to Q in Connect for generative AI-assisted responses. The bot acts as the bridge: Connect invokes the Lex bot, the bot triggers `QInConnectIntent`, and Q in Connect returns an AI-generated response via `((x-amz-lex:q-in-connect-response))`.\n\n### Example\n\n```typescript\nimport { App, Stack } from 'aws-cdk-lib';\nimport { ConnectAgentBot } from '@cxbuilder/aws-lex';\n\nconst app = new App();\nconst stack = new Stack(app, 'AgentBotStack');\n\nnew ConnectAgentBot(stack, 'AgentBot', {\n  name: 'my-agent-bot',\n  assistantArn: 'arn:aws:wisdom:us-east-1:123456789012:assistant/abc-123',\n  connectInstanceArn: 'arn:aws:connect:us-east-1:123456789012:instance/xyz-456',\n  locales: [\n    { localeId: 'en_US', voiceId: 'Joanna' },\n  ],\n});\n```\n\n### ConnectAgentBot Properties\n\n- `name` (required): Name of the Lex bot\n- `assistantArn` (required): ARN of the Amazon Q in Connect assistant\n- `connectInstanceArn` (required): ARN of the Amazon Connect instance to associate with the bot\n- `locales` (required): Array of locale configurations\n\n### ConnectAgentBotLocale Properties\n\n- `localeId` (required): Lex locale identifier (e.g. `en_US`)\n- `voiceId` (optional): Amazon Polly voice ID\n- `speechFoundationModelArn` (optional): Bedrock foundation model ARN for speech. Defaults to `amazon.nova-2-sonic-v1:0` in the stack's region\n- `speechDetectionSensitivity` (optional): `SpeechDetectionSensitivity` for noisy callers. Defaults to the Lex default\n\n### What it configures automatically\n\n- A single `AmazonQinConnect` intent backed by `AMAZON.QInConnectIntent`\n- Fulfillment response set to `((x-amz-lex:q-in-connect-response))`\n- Fallback intent routed through a dialog code hook that ends the conversation on success, failure, or timeout\n- Bot role policies for `wisdom:GetAssistant`, `wisdom:CreateSession`, `wisdom:SendMessage`, and `wisdom:GetNextMessage`\n\n## Utilities\n\n### throttleDeploy\n\nDeploying multiple Lex bots in parallel can hit AWS Lex API limits, causing deployment failures. This function solves that by controlling deployment concurrency through dependency chains, organizing bots into batches where each batch deploys sequentially while different batches can still deploy in parallel.\n\n## About\n\nBuilt and maintained by [CXBuilder](https://cxbuilder.ai), an AWS Advanced Tier partner that designs, builds and operates Amazon Connect contact centers on AWS.\n\n## License\n\nMIT\n"
+    "markdown": "# @cxbuilder/aws-lex\n\n[![CI/CD Pipeline](https://github.com/cxbuilder/aws-lex/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/cxbuilder/aws-lex/actions/workflows/ci-cd.yml)\n[![npm version](https://badge.fury.io/js/@cxbuilder%2Faws-lex.svg)](https://badge.fury.io/js/@cxbuilder%2Faws-lex)\n[![PyPI version](https://badge.fury.io/py/cxbuilder-aws-lex.svg)](https://badge.fury.io/py/cxbuilder-aws-lex)\n[![View on Construct Hub](https://constructs.dev/badge?package=%40cxbuilder%2Faws-lex)](https://constructs.dev/packages/@cxbuilder/aws-lex)\n\n## Overview\n\nThe `@cxbuilder/aws-lex` package provides higher-level (L2) constructs for AWS LexV2 bot creation using the AWS CDK. It significantly simplifies the process of building conversational interfaces with Amazon Lex by abstracting away the complexity of the AWS LexV2 L1 constructs.\n\n## Why Use This Library?\n\nAWS LexV2 L1 constructs are notoriously difficult to understand and use correctly. They require deep knowledge of the underlying CloudFormation resources and complex property structures. This library addresses these challenges by:\n\n- **Simplifying the API**: Providing an intuitive, object-oriented interface for defining bots, intents, slots, and locales\n- **Automating best practices**: Handling versioning and alias management automatically\n- **Reducing boilerplate**: Eliminating repetitive code for common bot configurations\n- **Improving maintainability**: Using classes with encapsulated transformation logic instead of complex nested objects\n\n## Key Features\n\n- **Automatic versioning**: Creates a bot version and associates it with the `live` alias when input changes\n- **Simplified intent creation**: Define intents with utterances and slots using a clean, declarative syntax\n- **Multi-locale support**: Easily create bots that support multiple languages\n- **Lambda integration**: Streamlined setup for dialog and fulfillment Lambda hooks\n- **Extensible design**: For complex use cases, you can always drop down to L1 constructs or fork the repository\n\n## Installation\n\n### Node.js\n\n```bash\nnpm install @cxbuilder/aws-lex\n```\n\n### Python\n\n```bash\npip install cxbuilder-aws-lex\n```\n\n## Quick Start\n\nCreate a simple yes/no bot with multi-language support:\n\n### TypeScript\n\n```typescript\nimport { App, Stack } from 'aws-cdk-lib';\nimport { Bot, Intent, Locale } from '@cxbuilder/aws-lex';\n\nconst app = new App();\nconst stack = new Stack(app, 'MyLexStack');\n\nnew Bot(stack, 'YesNoBot', {\n  name: 'my-yes-no-bot',\n  locales: [\n    new Locale({\n      localeId: 'en_US',\n      voiceId: 'Joanna',\n      intents: [\n        new Intent({\n          name: 'Yes',\n          utterances: ['yes', 'yeah', 'yep', 'absolutely', 'of course'],\n        }),\n        new Intent({\n          name: 'No',\n          utterances: ['no', 'nope', 'never', 'absolutely not', 'no way'],\n        }),\n      ],\n    }),\n    new Locale({\n      localeId: 'es_US',\n      voiceId: 'Lupe',\n      intents: [\n        new Intent({\n          name: 'Yes',\n          utterances: ['sí', 'claro', 'por supuesto', 'correcto', 'exacto'],\n        }),\n        new Intent({\n          name: 'No',\n          utterances: ['no', 'para nada', 'negativo', 'jamás', 'en absoluto'],\n        }),\n      ],\n    }),\n  ],\n});\n```\n\n## Advanced Example: Bot with Slots and Lambda Integration\n\n```typescript\nimport { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';\nimport { Bot, Intent, Locale, Slot } from '@cxbuilder/aws-lex';\n\nconst fulfillmentLambda = new NodejsFunction(stack, 'Handler', {\n  entry: './src/bot-handler.ts',\n});\n\nnew Bot(stack, 'BookingBot', {\n  name: 'hotel-booking-bot',\n  locales: [\n    new Locale({\n      localeId: 'en_US',\n      voiceId: 'Joanna',\n      codeHook: {\n        fn: fulfillmentLambda,\n        fulfillment: true,\n      },\n      intents: [\n        new Intent({\n          name: 'BookHotel',\n          utterances: [\n            'I want to book a room',\n            'Book a hotel for {checkInDate}',\n            'I need a room in {city}',\n          ],\n          slots: [\n            new Slot({\n              name: 'city',\n              slotTypeName: 'AMAZON.City',\n              elicitationMessages: ['Which city would you like to visit?'],\n              required: true,\n            }),\n            new Slot({\n              name: 'checkInDate',\n              slotTypeName: 'AMAZON.Date',\n              elicitationMessages: ['What date would you like to check in?'],\n              required: true,\n            }),\n          ],\n        }),\n      ],\n    }),\n  ],\n});\n```\n\n## LLM-based NLU (assisted NLU)\n\nLex can use an LLM, managed by Lex, to pick the intent and fill slots on each turn, instead of matching sample utterances. It handles typos, odd phrasing and several values in one sentence, and it is included in standard Lex pricing. Turn it on per locale with `assistedNlu`:\n\n```typescript\nimport { AssistedNluMode, Bot, Intent, Locale } from '@cxbuilder/aws-lex';\n\nnew Bot(stack, 'ServiceBot', {\n  name: 'service-bot',\n  locales: [\n    new Locale({\n      localeId: 'en_US',\n      voiceId: 'Joanna',\n      assistedNlu: {\n        mode: AssistedNluMode.PRIMARY, // the default\n        maxDisambiguationIntents: 3,\n        disambiguationMessage: 'I can help with a few things. Which did you mean?',\n      },\n      intents: [\n        new Intent({\n          name: 'ChangeAddress',\n          description: 'Intent to change the mailing address on an account',\n          displayName: 'Change my address',\n          utterances: ['I moved', 'update my address'],\n        }),\n        new Intent({\n          name: 'CheckStatus',\n          description: 'Intent to check the status of an open application',\n          displayName: 'Check my application',\n          utterances: ['where is my application'],\n        }),\n      ],\n    }),\n  ],\n});\n```\n\n- **Mode.** `PRIMARY` sends every turn to the LLM; AWS recommends it for new bots and bots with fewer than 20 sample utterances per intent. `FALLBACK` runs traditional NLU first and calls the LLM only when confidence is low, the input would hit `FallbackIntent`, or a slot is not captured; use it for a bot that already performs well.\n- **Clarifying questions.** With `assistedNlu` set, the bot asks a clarifying question when an utterance could match several intents (intent disambiguation), offering up to `maxDisambiguationIntents` (2 to 5, default 3) intents by their `displayName`. Set `clarifyAmbiguousIntents: false` to turn it off.\n- **Descriptions are the prompt.** The LLM reads intent and slot names and `description`s, not just utterances. Start each intent description with \"Intent to\", keep one action per intent, and avoid overlap between intents. `Bot` warns at synth when an assisted-NLU locale has an intent with no description, or a locale assisted NLU does not support.\n- Lex's newer **Dialog Manager** mode (the LLM also decides the next step) is not in CloudFormation yet, so this library cannot set it.\n\nSee [Assisted NLU](https://docs.aws.amazon.com/lexv2/latest/dg/assisted-nlu.html) and [Intent Disambiguation](https://docs.aws.amazon.com/lexv2/latest/dg/generative-intent-disambiguation.html).\n\n## Speech recognition\n\nChoose how a locale hears the caller with `speechRecognition`:\n\n| Setting | What it does |\n| --- | --- |\n| not set, or `SpeechRecognition.AMAZON` | Amazon speech recognition with no preference. Lex uses its default, which is Standard today. |\n| `SpeechRecognition.STANDARD` | The Amazon Standard model. |\n| `SpeechRecognition.NEURAL` | The Amazon Neural model. Better with accents, natural speech and background noise. |\n| `SpeechRecognition.ADVANCED` | The model Amazon Connect agentic voice requires. |\n| `SpeechRecognition.deepgram({...})` | Deepgram, using your own Deepgram account. |\n\nTo have one model both hear and speak, set `speechFoundationModelArn` instead (see [Speech-to-speech](#speech-to-speech-amazon-nova-sonic)). Lex rejects a locale with both, so this library throws an error at synth.\n\nChanging the setting creates a new bot version and moves the `live` alias to it.\n\n### TypeScript\n\n```typescript\nimport { ConnectAgentBot, Locale, SpeechRecognition } from '@cxbuilder/aws-lex';\n\nnew Locale({\n  localeId: 'en_US',\n  voiceId: 'Joanna',\n  speechRecognition: SpeechRecognition.NEURAL,\n  intents: [/* ... */],\n});\n\n// An AI agent that uses Amazon Connect agentic voice\nnew ConnectAgentBot(stack, 'AgentBot', {\n  name: 'my-agent-bot',\n  assistantArn,\n  connectInstanceArn,\n  locales: [{ localeId: 'en_US', speechRecognition: SpeechRecognition.ADVANCED }],\n});\n```\n\n### Python\n\n```python\nfrom cxbuilder_aws_lex import (\n    ConnectAgentBot,\n    ConnectAgentBotLocale,\n    Locale,\n    SpeechRecognition,\n)\n\nLocale(\n    locale_id=\"en_US\",\n    voice_id=\"Joanna\",\n    speech_recognition=SpeechRecognition.NEURAL,\n    intents=[...],\n)\n\n# An AI agent that uses Amazon Connect agentic voice\nConnectAgentBot(\n    self,\n    \"AgentBot\",\n    name=\"my-agent-bot\",\n    assistant_arn=assistant_arn,\n    connect_instance_arn=connect_instance_arn,\n    locales=[\n        ConnectAgentBotLocale(\n            locale_id=\"en_US\",\n            speech_recognition=SpeechRecognition.ADVANCED,\n        )\n    ],\n)\n```\n\n### Agentic voice\n\n`ADVANCED` sets only what the bot hears. Choose the agentic voice in the flow's **Set voice** block. Your account must have Amazon Connect Customer (unlimited AI) enabled. Without it the bot still deploys, but Lex returns an error when a caller speaks. See the [agentic voice configuration guide](https://docs.aws.amazon.com/connect/latest/adminguide/agentic-voice-configuration-guide.html).\n\n### Deepgram\n\nStore the API token in Secrets Manager as `{\"apiToken\": \"...\"}`, encrypted with your own KMS key. Lex cannot use the default `aws/secretsmanager` key.\n\n```typescript\nimport { Key } from 'aws-cdk-lib/aws-kms';\nimport { Secret } from 'aws-cdk-lib/aws-secretsmanager';\n\n// Put the token in the secret after you deploy it\nconst apiTokenSecret = new Secret(stack, 'DeepgramToken', {\n  encryptionKey: new Key(stack, 'DeepgramKey'),\n});\n\nnew Locale({\n  localeId: 'en_US',\n  voiceId: 'Joanna',\n  speechRecognition: SpeechRecognition.deepgram({\n    apiTokenSecret,\n    modelId: 'nova-3', // optional\n  }),\n  intents: [/* ... */],\n});\n```\n\n```python\nfrom aws_cdk import aws_kms as kms, aws_secretsmanager as secretsmanager\n\n# Put the token in the secret after you deploy it\napi_token_secret = secretsmanager.Secret(\n    self, \"DeepgramToken\", encryption_key=kms.Key(self, \"DeepgramKey\")\n)\n\nLocale(\n    locale_id=\"en_US\",\n    voice_id=\"Joanna\",\n    speech_recognition=SpeechRecognition.deepgram(\n        api_token_secret=api_token_secret,\n        model_id=\"nova-3\",  # optional\n    ),\n    intents=[...],\n)\n```\n\nLex reads the secret as the service `lex.amazonaws.com`, not as the bot role. For a secret and key created in your CDK app, the bot adds the permissions to their resource policies. CDK cannot change the policies of an imported secret or key, so you get a warning at synth. Add these permissions yourself for `lex.amazonaws.com`: `secretsmanager:GetSecretValue` on the secret and `kms:Decrypt` on its key. AWS shows an example policy in [Setting up Deepgram](https://docs.aws.amazon.com/lexv2/latest/dg/customizing-speech-deepgram-setup.html).\n\nImport a secret by its full ARN (`Secret.fromSecretCompleteArn`), because Lex needs the 6-character suffix.\n\n## Speech-to-speech (Amazon Nova Sonic)\n\nSet `speechFoundationModelArn` on a locale to have a Bedrock speech-to-speech model hear and speak for the bot instead of Amazon Polly. `SpeechFoundationModel.novaSonic(scope)` gives the Amazon Nova 2 Sonic ARN in the stack's region and partition. `speechDetectionSensitivity` tunes how much background noise voice activity detection tolerates. Both combine with `assistedNlu`.\n\n```typescript\nimport { SpeechDetectionSensitivity, SpeechFoundationModel } from '@cxbuilder/aws-lex';\n\nnew Locale({\n  localeId: 'en_US',\n  voiceId: 'matthew',\n  speechFoundationModelArn: SpeechFoundationModel.novaSonic(stack),\n  speechDetectionSensitivity: SpeechDetectionSensitivity.HIGH_NOISE_TOLERANCE,\n  assistedNlu: {},\n  intents: [/* ... */],\n});\n```\n\n## Architecture\n\nThe library uses a class-based approach with the following main components:\n\n- **Bot**: The main construct that creates the Lex bot resource\n- **Locale**: Configures language-specific settings and resources\n- **Intent**: Defines conversational intents with utterances and slots\n- **Slot**: Defines input parameters for intents\n- **SlotType**: Defines custom slot types with enumeration values\n\n## Advanced Usage\n\nWhile this library simplifies common use cases, you can still leverage the full power of AWS LexV2 for complex scenarios:\n\n- **Rich responses**: For bots that use cards and complex response types\n- **Custom dialog management**: For sophisticated conversation flows\n- **Advanced slot validation**: For complex input validation requirements\n\nIn these cases, you can either extend the library classes or drop down to the L1 constructs as needed.\n\n## Bot Replication\n\nWhen Lex replication is enabled, the Lex service automatically replicates the bot configuration to the replica region. However, the following resources are **not** automatically replicated:\n\n- Lambda handler permissions\n- Amazon Connect instance associations\n- Conversation log group configurations\n\nThe `BotReplica` construct handles creating these resources in the replica region.\n\n### Example: Multi-Region Bot Setup\n\n```typescript\nimport { App, Stack } from 'aws-cdk-lib';\nimport { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';\nimport { Bot, BotReplica, Intent, Locale } from '@cxbuilder/aws-lex';\n\nconst app = new App();\n\n// Primary region (us-east-1)\nclass EastStack extends Stack {\n  public readonly bot: Bot;\n  public readonly botHandler: NodejsFunction;\n\n  constructor(scope: App, id: string) {\n    super(scope, id, { env: { region: 'us-east-1' } });\n\n    this.botHandler = new NodejsFunction(this, 'BotHandler', {\n      entry: './src/bot-handler.ts',\n    });\n\n    this.bot = new Bot(this, 'MyBot', {\n      name: 'customer-service-bot',\n      handler: this.botHandler,\n      replicaRegions: ['us-west-2'],\n      connectInstanceArn:\n        'arn:aws:connect:us-east-1:123456789012:instance/abc123',\n      locales: [\n        new Locale({\n          localeId: 'en_US',\n          voiceId: 'Joanna',\n          intents: [\n            new Intent({\n              name: 'GetHelp',\n              utterances: ['I need help', 'Can you help me'],\n            }),\n          ],\n        }),\n      ],\n    });\n  }\n}\n\n// Replica region (us-west-2)\nclass WestStack extends Stack {\n  public readonly botHandler: NodejsFunction;\n  public readonly botReplica: BotReplica;\n\n  constructor(scope: App, id: string, eastStack: EastStack) {\n    super(scope, id, { env: { region: 'us-west-2' } });\n\n    this.botHandler = new NodejsFunction(this, 'BotHandler', {\n      entry: './src/bot-handler.ts',\n    });\n\n    this.botReplica = new BotReplica(this, 'MyBotReplica', {\n      botName: eastStack.bot.botName,\n      botId: eastStack.bot.botId,\n      botAliasId: eastStack.bot.botAliasId,\n      handler: this.botHandler,\n      connectInstanceArn:\n        'arn:aws:connect:us-west-2:123456789012:instance/abc123',\n    });\n  }\n}\n\nconst eastStack = new EastStack(app, 'EastStack');\nconst westStack = new WestStack(app, 'WestStack', eastStack);\n```\n\n### BotReplica Properties\n\n- `botName` (required): The name of the bot from the primary region\n- `botId` (required): The bot ID from the primary region\n- `botAliasId` (required): The bot alias ID from the primary region\n- `handler` (optional): Lambda function to use as the bot handler in the replica region\n- `connectInstanceArn` (optional): ARN of the Amazon Connect instance to associate with the bot\n- `logGroup` (optional): Set to `false` to disable automatic log group creation (default: `true`)\n\n## ConnectAgentBot\n\n`ConnectAgentBot` is a purpose-built construct that wires an Amazon Lex bot to **Amazon Q in Connect** (formerly Amazon Wisdom). It configures the `AMAZON.QInConnectIntent` automatically and grants the bot role the IAM permissions required to create and query Q in Connect sessions — so you only need to supply your assistant ARN and locale settings.\n\n### When to use\n\nUse `ConnectAgentBot` when you want an Amazon Connect contact flow to hand off to Q in Connect for generative AI-assisted responses. The bot acts as the bridge: Connect invokes the Lex bot, the bot triggers `QInConnectIntent`, and Q in Connect returns an AI-generated response via `((x-amz-lex:q-in-connect-response))`.\n\n### Example\n\n```typescript\nimport { App, Stack } from 'aws-cdk-lib';\nimport { ConnectAgentBot } from '@cxbuilder/aws-lex';\n\nconst app = new App();\nconst stack = new Stack(app, 'AgentBotStack');\n\nnew ConnectAgentBot(stack, 'AgentBot', {\n  name: 'my-agent-bot',\n  assistantArn: 'arn:aws:wisdom:us-east-1:123456789012:assistant/abc-123',\n  connectInstanceArn: 'arn:aws:connect:us-east-1:123456789012:instance/xyz-456',\n  locales: [\n    { localeId: 'en_US', voiceId: 'Joanna' },\n  ],\n});\n```\n\n### ConnectAgentBot Properties\n\n- `name` (required): Name of the Lex bot\n- `assistantArn` (required): ARN of the Amazon Q in Connect assistant\n- `connectInstanceArn` (required): ARN of the Amazon Connect instance to associate with the bot\n- `locales` (required): Array of locale configurations\n\n### ConnectAgentBotLocale Properties\n\n- `localeId` (required): Lex locale identifier (e.g. `en_US`)\n- `voiceId` (optional): Amazon Polly voice ID\n- `speechFoundationModelArn` (optional): Bedrock foundation model ARN for speech. Defaults to `amazon.nova-2-sonic-v1:0` in the stack's region, unless `speechRecognition` is set\n- `speechRecognition` (optional): `SpeechRecognition` model that hears the caller, in place of speech-to-speech. Use `SpeechRecognition.ADVANCED` for Amazon Connect agentic voice\n- `speechDetectionSensitivity` (optional): `SpeechDetectionSensitivity` for noisy callers. Defaults to the Lex default\n\n### What it configures automatically\n\n- A single `AmazonQinConnect` intent backed by `AMAZON.QInConnectIntent`\n- Fulfillment response set to `((x-amz-lex:q-in-connect-response))`\n- Fallback intent routed through a dialog code hook that ends the conversation on success, failure, or timeout\n- Bot role policies for `wisdom:GetAssistant`, `wisdom:CreateSession`, `wisdom:SendMessage`, and `wisdom:GetNextMessage`\n\n## Utilities\n\n### throttleDeploy\n\nDeploying multiple Lex bots in parallel can hit AWS Lex API limits, causing deployment failures. This function solves that by controlling deployment concurrency through dependency chains, organizing bots into batches where each batch deploys sequentially while different batches can still deploy in parallel.\n\n## About\n\nBuilt and maintained by [CXBuilder](https://cxbuilder.ai), an AWS Advanced Tier partner that designs, builds and operates Amazon Connect contact centers on AWS.\n\n## License\n\nMIT\n"
   },
   "repository": {
     "type": "git",
@@ -9237,7 +9238,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Bot.ts",
-            "line": 201
+            "line": 209
           },
           "name": "botAliasId",
           "type": {
@@ -9252,7 +9253,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Bot.ts",
-            "line": 194
+            "line": 202
           },
           "name": "botId",
           "type": {
@@ -9267,7 +9268,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Bot.ts",
-            "line": 187
+            "line": 195
           },
           "name": "botName",
           "type": {
@@ -9749,7 +9750,7 @@
         },
         "locationInModule": {
           "filename": "src/ConnectAgentBot.ts",
-          "line": 33
+          "line": 43
         },
         "parameters": [
           {
@@ -9775,7 +9776,7 @@
       "kind": "class",
       "locationInModule": {
         "filename": "src/ConnectAgentBot.ts",
-        "line": 32
+        "line": 42
       },
       "name": "ConnectAgentBot",
       "symbolId": "src/ConnectAgentBot:ConnectAgentBot"
@@ -9790,7 +9791,7 @@
       "kind": "interface",
       "locationInModule": {
         "filename": "src/ConnectAgentBot.ts",
-        "line": 10
+        "line": 11
       },
       "name": "ConnectAgentBotLocale",
       "properties": [
@@ -9802,7 +9803,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 11
+            "line": 12
           },
           "name": "localeId",
           "type": {
@@ -9819,7 +9820,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 22
+            "line": 32
           },
           "name": "speechDetectionSensitivity",
           "optional": true,
@@ -9830,13 +9831,14 @@
         {
           "abstract": true,
           "docs": {
-            "default": "amazon.nova-2-sonic-v1:0 in the stack's region",
-            "stability": "stable"
+            "default": "amazon.nova-2-sonic-v1:0 in the stack's region, unless `speechRecognition` is set",
+            "stability": "stable",
+            "summary": "Speech-to-speech model that both hears and speaks for the bot."
           },
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 16
+            "line": 19
           },
           "name": "speechFoundationModelArn",
           "optional": true,
@@ -9847,12 +9849,31 @@
         {
           "abstract": true,
           "docs": {
+            "default": "speech-to-speech with `speechFoundationModelArn`",
+            "remarks": "Use `SpeechRecognition.ADVANCED` for Amazon Connect agentic voice.",
+            "stability": "stable",
+            "summary": "The speech-to-text model that hears the caller, instead of a speech-to-speech model."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/ConnectAgentBot.ts",
+            "line": 26
+          },
+          "name": "speechRecognition",
+          "optional": true,
+          "type": {
+            "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+          }
+        },
+        {
+          "abstract": true,
+          "docs": {
             "stability": "stable"
           },
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 12
+            "line": 13
           },
           "name": "voiceId",
           "optional": true,
@@ -9873,7 +9894,7 @@
       "kind": "interface",
       "locationInModule": {
         "filename": "src/ConnectAgentBot.ts",
-        "line": 25
+        "line": 35
       },
       "name": "ConnectAgentBotProps",
       "properties": [
@@ -9885,7 +9906,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 27
+            "line": 37
           },
           "name": "assistantArn",
           "type": {
@@ -9900,7 +9921,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 29
+            "line": 39
           },
           "name": "connectInstanceArn",
           "type": {
@@ -9915,7 +9936,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 28
+            "line": 38
           },
           "name": "locales",
           "type": {
@@ -9935,7 +9956,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/ConnectAgentBot.ts",
-            "line": 26
+            "line": 36
           },
           "name": "name",
           "type": {
@@ -9944,6 +9965,60 @@
         }
       ],
       "symbolId": "src/ConnectAgentBot:ConnectAgentBotProps"
+    },
+    "@cxbuilder/aws-lex.DeepgramSpeechRecognitionProps": {
+      "assembly": "@cxbuilder/aws-lex",
+      "datatype": true,
+      "docs": {
+        "see": "https://docs.aws.amazon.com/lexv2/latest/dg/customizing-speech-deepgram-setup.html",
+        "stability": "stable",
+        "summary": "Deepgram settings for `SpeechRecognition.deepgram()`."
+      },
+      "fqn": "@cxbuilder/aws-lex.DeepgramSpeechRecognitionProps",
+      "kind": "interface",
+      "locationInModule": {
+        "filename": "src/SpeechRecognition.ts",
+        "line": 12
+      },
+      "name": "DeepgramSpeechRecognitionProps",
+      "properties": [
+        {
+          "abstract": true,
+          "docs": {
+            "remarks": "For a secret (and key) created in your CDK app, the bot adds the resource\npolicies that let Lex read it. CDK cannot change the policies of an imported\nsecret or key, so the bot warns at synth and you add them yourself.",
+            "stability": "stable",
+            "summary": "The secret that holds the Deepgram API token, as JSON with one key: `{\"apiToken\": \"...\"}`. It must be encrypted with a customer managed KMS key; Lex cannot use the default `aws/secretsmanager` key."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/SpeechRecognition.ts",
+            "line": 22
+          },
+          "name": "apiTokenSecret",
+          "type": {
+            "fqn": "aws-cdk-lib.aws_secretsmanager.ISecret"
+          }
+        },
+        {
+          "abstract": true,
+          "docs": {
+            "default": "Deepgram's default model",
+            "stability": "stable",
+            "summary": "A Deepgram model ID, 4 to 32 characters, for example `nova-3`."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/SpeechRecognition.ts",
+            "line": 29
+          },
+          "name": "modelId",
+          "optional": true,
+          "type": {
+            "primitive": "string"
+          }
+        }
+      ],
+      "symbolId": "src/SpeechRecognition:DeepgramSpeechRecognitionProps"
     },
     "@cxbuilder/aws-lex.Intent": {
       "assembly": "@cxbuilder/aws-lex",
@@ -10519,7 +10594,7 @@
         },
         "locationInModule": {
           "filename": "src/Locale.ts",
-          "line": 106
+          "line": 115
         },
         "parameters": [
           {
@@ -10533,7 +10608,7 @@
       "kind": "class",
       "locationInModule": {
         "filename": "src/Locale.ts",
-        "line": 70
+        "line": 78
       },
       "methods": [
         {
@@ -10543,7 +10618,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 164
+            "line": 181
           },
           "name": "addPermission",
           "parameters": [
@@ -10567,7 +10642,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 121
+            "line": 131
           },
           "name": "toCdk",
           "parameters": [
@@ -10593,7 +10668,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 71
+            "line": 79
           },
           "name": "localeId",
           "type": {
@@ -10606,7 +10681,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 102
+            "line": 111
           },
           "name": "assistedNlu",
           "optional": true,
@@ -10621,7 +10696,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 100
+            "line": 108
           },
           "name": "codeHook",
           "optional": true,
@@ -10635,7 +10710,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 80
+            "line": 88
           },
           "name": "description",
           "optional": true,
@@ -10650,7 +10725,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 85
+            "line": 93
           },
           "name": "engine",
           "optional": true,
@@ -10664,7 +10739,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 104
+            "line": 113
           },
           "name": "fallbackIntentInitialResponseSetting",
           "optional": true,
@@ -10679,7 +10754,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 90
+            "line": 98
           },
           "name": "intents",
           "optional": true,
@@ -10699,7 +10774,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 76
+            "line": 84
           },
           "name": "nluConfidenceThreshold",
           "optional": true,
@@ -10714,7 +10789,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 95
+            "line": 103
           },
           "name": "slotTypes",
           "optional": true,
@@ -10733,7 +10808,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 103
+            "line": 112
           },
           "name": "speechDetectionSensitivity",
           "optional": true,
@@ -10747,7 +10822,7 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 101
+            "line": 109
           },
           "name": "speechFoundationModelArn",
           "optional": true,
@@ -10761,7 +10836,21 @@
           },
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 78
+            "line": 110
+          },
+          "name": "speechRecognition",
+          "optional": true,
+          "type": {
+            "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+          }
+        },
+        {
+          "docs": {
+            "stability": "stable"
+          },
+          "locationInModule": {
+            "filename": "src/Locale.ts",
+            "line": 86
           },
           "name": "voiceId",
           "optional": true,
@@ -10782,7 +10871,7 @@
       "kind": "interface",
       "locationInModule": {
         "filename": "src/Locale.ts",
-        "line": 18
+        "line": 19
       },
       "name": "LocaleCodeHook",
       "properties": [
@@ -10795,7 +10884,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 22
+            "line": 23
           },
           "name": "fn",
           "type": {
@@ -10811,7 +10900,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 26
+            "line": 27
           },
           "name": "dialog",
           "optional": true,
@@ -10828,7 +10917,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 30
+            "line": 31
           },
           "name": "fulfillment",
           "optional": true,
@@ -10849,7 +10938,7 @@
       "kind": "interface",
       "locationInModule": {
         "filename": "src/Locale.ts",
-        "line": 33
+        "line": 34
       },
       "name": "LocaleProps",
       "properties": [
@@ -10861,7 +10950,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 34
+            "line": 35
           },
           "name": "localeId",
           "type": {
@@ -10879,7 +10968,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 57
+            "line": 65
           },
           "name": "assistedNlu",
           "optional": true,
@@ -10895,7 +10984,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 41
+            "line": 42
           },
           "name": "codeHook",
           "optional": true,
@@ -10911,7 +11000,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 37
+            "line": 38
           },
           "name": "description",
           "optional": true,
@@ -10927,7 +11016,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 38
+            "line": 39
           },
           "name": "engine",
           "optional": true,
@@ -10944,7 +11033,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 67
+            "line": 75
           },
           "name": "fallbackIntentInitialResponseSetting",
           "optional": true,
@@ -10960,7 +11049,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 39
+            "line": 40
           },
           "name": "intents",
           "optional": true,
@@ -10981,7 +11070,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 35
+            "line": 36
           },
           "name": "nluConfidenceThreshold",
           "optional": true,
@@ -10997,7 +11086,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 40
+            "line": 41
           },
           "name": "slotTypes",
           "optional": true,
@@ -11020,7 +11109,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 63
+            "line": 71
           },
           "name": "speechDetectionSensitivity",
           "optional": true,
@@ -11037,7 +11126,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 49
+            "line": 50
           },
           "name": "speechFoundationModelArn",
           "optional": true,
@@ -11048,12 +11137,31 @@
         {
           "abstract": true,
           "docs": {
+            "default": "no preference; Lex uses the Standard model",
+            "remarks": "Cannot be combined with `speechFoundationModelArn`, where one model both hears and speaks.",
+            "stability": "stable",
+            "summary": "The speech-to-text model that hears the caller."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/Locale.ts",
+            "line": 57
+          },
+          "name": "speechRecognition",
+          "optional": true,
+          "type": {
+            "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+          }
+        },
+        {
+          "abstract": true,
+          "docs": {
             "stability": "stable"
           },
           "immutable": true,
           "locationInModule": {
             "filename": "src/Locale.ts",
-            "line": 36
+            "line": 37
           },
           "name": "voiceId",
           "optional": true,
@@ -11745,8 +11853,124 @@
         }
       ],
       "symbolId": "src/Speech:SpeechFoundationModel"
+    },
+    "@cxbuilder/aws-lex.SpeechRecognition": {
+      "assembly": "@cxbuilder/aws-lex",
+      "docs": {
+        "remarks": "Set it as `speechRecognition` on a locale.",
+        "see": "https://docs.aws.amazon.com/lexv2/latest/dg/customizing-speech-model-preferences.html",
+        "stability": "stable",
+        "summary": "The speech-to-text model that hears the caller."
+      },
+      "fqn": "@cxbuilder/aws-lex.SpeechRecognition",
+      "kind": "class",
+      "locationInModule": {
+        "filename": "src/SpeechRecognition.ts",
+        "line": 37
+      },
+      "methods": [
+        {
+          "docs": {
+            "stability": "stable",
+            "summary": "Deepgram, a third-party service that needs your own Deepgram account and API token."
+          },
+          "locationInModule": {
+            "filename": "src/SpeechRecognition.ts",
+            "line": 57
+          },
+          "name": "deepgram",
+          "parameters": [
+            {
+              "name": "props",
+              "type": {
+                "fqn": "@cxbuilder/aws-lex.DeepgramSpeechRecognitionProps"
+              }
+            }
+          ],
+          "returns": {
+            "type": {
+              "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+            }
+          },
+          "static": true
+        }
+      ],
+      "name": "SpeechRecognition",
+      "properties": [
+        {
+          "const": true,
+          "docs": {
+            "remarks": "The account needs Amazon Connect\nCustomer (unlimited AI): without it the bot deploys, but Lex returns an error when a\ncaller speaks. Choose the voice in the flow's Set voice block.",
+            "stability": "stable",
+            "summary": "The model Amazon Connect agentic voice requires."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/SpeechRecognition.ts",
+            "line": 52
+          },
+          "name": "ADVANCED",
+          "static": true,
+          "type": {
+            "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+          }
+        },
+        {
+          "const": true,
+          "docs": {
+            "remarks": "Lex uses its default, the Standard model.",
+            "stability": "stable",
+            "summary": "Amazon speech recognition with no model preference."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/SpeechRecognition.ts",
+            "line": 39
+          },
+          "name": "AMAZON",
+          "static": true,
+          "type": {
+            "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+          }
+        },
+        {
+          "const": true,
+          "docs": {
+            "stability": "stable",
+            "summary": "The Amazon Neural model: better with accents, natural speech and background noise."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/SpeechRecognition.ts",
+            "line": 45
+          },
+          "name": "NEURAL",
+          "static": true,
+          "type": {
+            "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+          }
+        },
+        {
+          "const": true,
+          "docs": {
+            "stability": "stable",
+            "summary": "The Amazon Standard model."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/SpeechRecognition.ts",
+            "line": 42
+          },
+          "name": "STANDARD",
+          "static": true,
+          "type": {
+            "fqn": "@cxbuilder/aws-lex.SpeechRecognition"
+          }
+        }
+      ],
+      "symbolId": "src/SpeechRecognition:SpeechRecognition"
     }
   },
-  "version": "1.5.0",
-  "fingerprint": "IMzBrABWE0KAApsV+ZDFyzBO+RtgVy/QrTJi/dY3mvM="
+  "version": "1.6.0",
+  "fingerprint": "ihcTecZGGBegI87XvFwJl+8q9z17uuj5k3w1lIrFaeE="
 }
