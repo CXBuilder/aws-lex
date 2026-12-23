@@ -198,6 +198,42 @@ new Locale({
 });
 ```
 
+## Background voices (speaker diarization)
+
+A television or a conversation near the caller can keep a turn open, so the bot never answers. Set `speakerDiarization` on a locale to make the bot follow the loudest speaker and treat other voices as silence:
+
+```typescript
+new Locale({
+  localeId: 'en_US',
+  voiceId: 'Joanna',
+  speakerDiarization: true,
+  intents: [/* ... */],
+});
+```
+
+```python
+Locale(locale_id="en_US", voice_id="Joanna", speaker_diarization=True, intents=[...])
+```
+
+What it does depends on how the locale hears the caller. We streamed the same recordings to pairs of bots, with the setting on and off (December 2026):
+
+| Speech recognition | A television plays during the whole call |
+| --- | --- |
+| Standard (the default) and Neural | **Helps.** Off: the caller's turn did not end, and the bot never answered. On: the turn ended and the bot answered. |
+| Advanced (Amazon Connect agentic voice) | No effect |
+| Speech-to-speech (Amazon Nova Sonic), the default of `ConnectAgentBot` | No effect. `Bot` warns at synth. |
+
+- **AI agents.** AWS says diarization does not apply to bots that use a generative AI agent. In our tests it did work for a bot with `AMAZON.QInConnectIntent` on the default recognition model. Do not count on that, because AWS does not document it.
+- **It is not a noise filter.** Background words still get into the transcript, and with them wrong slot values: an order number came back with extra digits. Confirm important values with the caller.
+- **It did not help when the television started later**, while the caller was talking or after they stopped. The bot still took the television for the caller, or did not answer.
+- It works only on phone calls and other 8 kHz streaming audio, not on `RecognizeUtterance`.
+- Leave it off when two people share a call, such as a caller and an interpreter.
+- To turn it off, set `speakerDiarization: false`. If you remove the setting instead, it stays on until something else in the bot changes.
+
+CloudFormation has no field for this setting and resets it whenever it updates a locale. So the bot adds a small Lambda function that sets it again before each new bot version and leaves all other settings as they are. Its role can only read, update and build that one bot. Bots that do not use `speakerDiarization` get no extra resources.
+
+See [Using speaker diarization](https://docs.aws.amazon.com/lexv2/latest/dg/customizing-speech-speaker-diarization.html).
+
 ## Architecture
 
 The library uses a class-based approach with the following main components:

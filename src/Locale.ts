@@ -62,6 +62,21 @@ export interface LocaleProps {
    */
   readonly speechDetectionSensitivity?: SpeechDetectionSensitivity;
   /**
+   * Follow the loudest speaker, and treat other voices (a television, people nearby) as silence.
+   * It works on phone calls and other 8 kHz streaming audio, with the Standard and Neural speech
+   * recognition models. It has no effect with a speech-to-speech model (Nova Sonic) or with
+   * Advanced recognition (Amazon Connect agentic voice).
+   *
+   * Leave it off when two people share a call.
+   *
+   * To turn it off again, set `false`. If you remove the setting instead, it stays on until
+   * something else in the bot changes.
+   *
+   * @default not set; off for new bots
+   * @see https://docs.aws.amazon.com/lexv2/latest/dg/customizing-speech-speaker-diarization.html
+   */
+  readonly speakerDiarization?: boolean;
+  /**
    * Override the initialResponseSetting on the auto-generated FallbackIntent.
    */
   readonly fallbackIntentInitialResponseSetting?: CfnBot.InitialResponseSettingProperty;
@@ -101,6 +116,7 @@ export class Locale {
   speechFoundationModelArn?: string;
   assistedNlu?: AssistedNluSettings;
   speechDetectionSensitivity?: SpeechDetectionSensitivity;
+  speakerDiarization?: boolean;
   fallbackIntentInitialResponseSetting?: CfnBot.InitialResponseSettingProperty;
 
   constructor(props: LocaleProps) {
@@ -115,6 +131,7 @@ export class Locale {
     this.speechFoundationModelArn = props.speechFoundationModelArn;
     this.assistedNlu = props.assistedNlu;
     this.speechDetectionSensitivity = props.speechDetectionSensitivity;
+    this.speakerDiarization = props.speakerDiarization;
     this.fallbackIntentInitialResponseSetting = props.fallbackIntentInitialResponseSetting;
   }
 

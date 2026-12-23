@@ -4,6 +4,7 @@ import { CfnBot, CfnBotAlias, CfnBotVersion } from 'aws-cdk-lib/aws-lex';
 import { Construct } from 'constructs';
 import { LexRole } from './LexRole';
 import { hashCode } from './utils/hashCode';
+import { SpeakerDiarization } from './utils/SpeakerDiarization';
 import { Locale } from './Locale';
 import { ILogGroup, LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { IBucket } from 'aws-cdk-lib/aws-s3';
@@ -158,6 +159,8 @@ export class Bot extends Construct {
       }
     );
 
+    this.configureSpeakerDiarization();
+
     // IMPORTANT: Always use a named alias in production. $LATEST alias does not support production workloads
     this.cfnBotAlias = new CfnBotAlias(this, 'Alias', {
       botAliasName: 'live',
@@ -200,6 +203,40 @@ export class Bot extends Construct {
    */
   get botAliasId(): string {
     return this.cfnBotAlias.attrBotAliasId;
+  }
+
+  /**
+   * Sets speaker diarization on the locales that choose it, after CloudFormation updates the bot
+   * and before it creates the bot version.
+   */
+  private configureSpeakerDiarization(): void {
+    const localeIds = (enabled: boolean) =>
+      this.props.locales
+        .filter((l) => l.speakerDiarization === enabled)
+        .map((l) => l.localeId);
+    const enabledLocales = localeIds(true);
+    const disabledLocales = localeIds(false);
+    if (!enabledLocales.length && !disabledLocales.length) {
+      return;
+    }
+
+    for (const locale of this.props.locales) {
+      if (locale.speakerDiarization && locale.speechFoundationModelArn) {
+        Annotations.of(this).addWarningV2(
+          '@cxbuilder/aws-lex:speakerDiarizationSpeechToSpeech',
+          `Locale ${locale.localeId} turns on speaker diarization, but it has no effect with a speech-to-speech model such as Nova Sonic, which listens to the caller itself.`
+        );
+      }
+    }
+
+    this.cfnBotVersion.node.addDependency(
+      new SpeakerDiarization(this, 'SpeakerDiarization', {
+        botId: this.cfnBot.attrId,
+        enabledLocales,
+        disabledLocales,
+        revision: `${hashCode(this.props)}`,
+      })
+    );
   }
 
   /**
