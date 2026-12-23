@@ -99,22 +99,9 @@ describe('Bot passes replicaRegions through to the role policy', () => {
 
   test('policy has two resource entries when one replicaRegion is given', () => {
     const stack = makeStack();
-    new Bot(stack, 'Bot', { name: 'MyBot', locales, replicaRegions: ['eu-west-1'] });
+    new Bot(stack, 'Bot', { name: 'MyBot', locales, replicaRegions: ['us-west-2'] });
     const stmt = getLogsStatement(Template.fromStack(stack));
     expect(stmt.Resource).toHaveLength(2);
-    expect(JSON.stringify(stmt.Resource[1])).toContain('eu-west-1');
-  });
-
-  test('policy has three resource entries when two replicaRegions are given', () => {
-    const stack = makeStack();
-    new Bot(stack, 'Bot', {
-      name: 'MyBot',
-      locales,
-      replicaRegions: ['us-west-2', 'eu-west-1'],
-    });
-    const stmt = getLogsStatement(Template.fromStack(stack));
-    expect(stmt.Resource).toHaveLength(3);
     expect(JSON.stringify(stmt.Resource[1])).toContain('us-west-2');
-    expect(JSON.stringify(stmt.Resource[2])).toContain('eu-west-1');
   });
 });

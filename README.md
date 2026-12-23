@@ -338,6 +338,26 @@ By default a change to the bot replaces its version. Set `retainVersions` to kee
 
 `bot.grantRuntime(fn)` lets a Lambda function or role send text and speech to the `live` alias and read or change its sessions. `alias.grantRuntime(fn)` does the same for another alias. Amazon Connect does not need it: associating the alias with the instance is enough.
 
+## Using a bot that exists already
+
+Refer to a bot from another stack, or one built in the console, by the ARN of one of its aliases or by its IDs. `Bot` and imported bots are both an `IBot`, so your own constructs can take either:
+
+```typescript
+const bot = Bot.fromBotAliasArn(
+  stack,
+  'Bot',
+  'arn:aws:lex:us-east-1:123456789012:bot-alias/ABCDEFGHIJ/KLMNOPQRST'
+);
+const same = Bot.fromBotAttributes(stack, 'SameBot', {
+  botId: 'ABCDEFGHIJ',
+  botAliasId: 'KLMNOPQRST',
+});
+
+bot.grantRuntime(fn); // that alias only
+```
+
+An import needs an alias because a bot is always called through one. The ARN of a bot alone (`:bot/...`) is refused.
+
 ## Conversation logs
 
 Text logs go to `/aws/lex/<bot name>` unless you pass `logGroup`, or turn them off with `textLogs: false`. To record audio, pass `audioBucket`, and `audioKmsKey` to encrypt the recordings with your own key. The bot role gets the access it needs to both. If you pass an imported `role`, check that it has them.
@@ -374,7 +394,7 @@ const preflight = new ConnectLexPreflight(stack, 'Preflight', {
 preflight.node.addDependency(bot);
 ```
 
-- **Lex Bot Management.** Saving this switch in the console also writes IAM policies that let bots built in the Connect admin website use the instance's AI agents and their encryption key. The API and CloudFormation set only the switch. A stack cannot write these policies, because they are on a role that AWS owns: save the switch in the console again. Bots from this library have their own role and do not need them. If your assistant is encrypted with your own KMS key, give the role of a `ConnectAgentBot` (`bot.role`) `kms:Decrypt` and `kms:GenerateDataKey` on it.
+- **Lex Bot Management.** Saving this switch in the console also writes IAM policies that let bots built in the Connect admin website use the instance's AI agents and their encryption key. The API and CloudFormation set only the switch. A stack cannot write these policies, because they are on a role that AWS owns: save the switch in the console again. Bots from this library have their own role and do not need them. If your assistant is encrypted with your own KMS key, pass it to `ConnectAgentBot` as `assistantKey`.
 - **Message streaming.** To stream chat answers, an alias must let Connect call `lex:RecognizeMessageAsync`. Connect allows it when it associates an alias, but aliases associated before may lack it. The report gives the command that adds it.
 
 The check runs when it is created and when a property changes. Change `runId` to run it again. Do not add an `AWS::Lex::ResourcePolicy` to an alias that Connect uses: it replaces the statement Connect wrote.
@@ -388,6 +408,8 @@ When Lex replication is enabled, the Lex service automatically replicates the bo
 - Conversation log group configurations
 
 The `BotReplica` construct handles creating these resources in the replica region.
+
+Lex replicates a bot to one region, and only within [these pairs](https://docs.aws.amazon.com/lexv2/latest/dg/global-resiliency.html), in either direction: `us-east-1` with `us-west-2`, and `eu-west-2` with `eu-central-1`. `Bot` refuses other values of `replicaRegions` at synth when the stack's region is known, and warns when the source region is not in the list.
 
 ### Example: Multi-Region Bot Setup
 
@@ -499,6 +521,7 @@ new ConnectAgentBot(stack, 'AgentBot', {
 
 - `name` (required): Name of the Lex bot
 - `assistantArn` (required): ARN of the Amazon Q in Connect assistant
+- `assistantKey` (optional): The customer managed KMS key the assistant is encrypted with. Without it, the bot cannot use an assistant that has one
 - `connectInstanceArn` (required): ARN of the Amazon Connect instance to associate with the bot
 - `locales` (required): Array of locale configurations
 
@@ -516,6 +539,7 @@ new ConnectAgentBot(stack, 'AgentBot', {
 - Fulfillment response set to `((x-amz-lex:q-in-connect-response))`
 - Fallback intent routed through a dialog code hook that ends the conversation on success, failure, or timeout
 - Bot role policies for `wisdom:GetAssistant`, `wisdom:CreateSession`, `wisdom:SendMessage`, and `wisdom:GetNextMessage`
+- With `assistantKey`, `kms:Decrypt` and `kms:GenerateDataKey` on that key, through the assistant only
 
 ## Utilities
 

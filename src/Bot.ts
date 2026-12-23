@@ -5,8 +5,10 @@ import { CfnBot, CfnBotAlias, CfnBotVersion } from 'aws-cdk-lib/aws-lex';
 import { Construct } from 'constructs';
 import { BotAlias, BotAliasOptions } from './BotAlias';
 import { BotDefinitionFile } from './BotDefinitionFile';
+import { BotAttributes, IBot, ImportedBot } from './IBot';
 import { LexRole } from './LexRole';
 import { audioFillerToCfn } from './utils/audioFiller';
+import { checkReplicaRegions } from './utils/checkReplicaRegions';
 import { grantRuntime } from './utils/grantRuntime';
 import { hashCode } from './utils/hashCode';
 import { Locale } from './Locale';
@@ -93,7 +95,8 @@ export interface BotProps {
   readonly nluConfidenceThreshold?: number;
 
   /**
-   * Lex Global Resiliency replication region
+   * Lex Global Resiliency replication region. Lex takes one, the pair of the stack's region:
+   * us-east-1 with us-west-2, or eu-west-2 with eu-central-1, in either direction.
    */
   readonly replicaRegions?: string[];
 
@@ -111,7 +114,24 @@ export interface BotProps {
 /**
  * Defines a simplified interface for creating an Amazon Lex Bot.
  */
-export class Bot extends Construct {
+export class Bot extends Construct implements IBot {
+  /**
+   * Refers to a bot that exists already, by the ARN of one of its aliases. The ARN may be known
+   * only at deployment, for example from an SSM parameter or another stack.
+   *
+   * @param botAliasArn `arn:aws:lex:<region>:<account>:bot-alias/<bot ID>/<alias ID>`
+   */
+  public static fromBotAliasArn(scope: Construct, id: string, botAliasArn: string): IBot {
+    return ImportedBot.fromAliasArn(scope, id, botAliasArn);
+  }
+
+  /**
+   * Refers to a bot that exists already, by its ID and the ID of one of its aliases.
+   */
+  public static fromBotAttributes(scope: Construct, id: string, attrs: BotAttributes): IBot {
+    return ImportedBot.fromAttributes(scope, id, attrs);
+  }
+
   readonly role: IRole;
   readonly cfnBot: CfnBot;
   readonly cfnBotVersion: CfnBotVersion;
@@ -142,6 +162,8 @@ export class Bot extends Construct {
     if (props.audioKmsKey && !props.audioBucket) {
       throw new Error(`Bot "${name}" sets audioKmsKey without an audioBucket.`);
     }
+
+    checkReplicaRegions(this, name, replicaRegions);
 
     if (props.logGroup !== false && props.textLogs !== false) {
       // Create log group if not provided
@@ -256,6 +278,13 @@ export class Bot extends Construct {
    */
   get botId(): string {
     return this.cfnBot.attrId;
+  }
+
+  /**
+   * The ARN of the bot
+   */
+  get botArn(): string {
+    return this.cfnBot.attrArn;
   }
 
   /**

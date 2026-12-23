@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
+import { Key } from 'aws-cdk-lib/aws-kms';
 import { ConnectAgentBot } from '../src';
 
 const ASSISTANT_ARN =
@@ -170,6 +171,43 @@ describe('ConnectAgentBot', () => {
         ]),
       },
     });
+  });
+
+  test('assistantKey lets the bot role use the key, through the assistant only', () => {
+    const keyArn = 'arn:aws:kms:us-east-1:123456789012:key/11111111-2222-3333-4444-555555555555';
+    const keyStack = new cdk.Stack(new cdk.App(), 'TestStack', {
+      env: { region: 'us-east-1', account: '123456789012' },
+    });
+    new ConnectAgentBot(keyStack, 'Bot', {
+      name: 'test-agent-bot',
+      assistantArn: ASSISTANT_ARN,
+      assistantKey: Key.fromKeyArn(keyStack, 'Key', keyArn),
+      connectInstanceArn: CONNECT_INSTANCE_ARN,
+      locales: [
+        { localeId: 'en_US', voiceId: VOICE_ID },
+        { localeId: 'es_US', voiceId: VOICE_ID },
+      ],
+    });
+    const withKey = Template.fromStack(keyStack);
+    withKey.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          {
+            Effect: 'Allow',
+            Action: ['kms:Decrypt', 'kms:GenerateDataKey'],
+            Resource: keyArn,
+            Condition: {
+              StringEquals: { 'kms:ViaService': 'wisdom.us-east-1.amazonaws.com' },
+            },
+          },
+        ]),
+      },
+    });
+    // Adding the key to an existing bot changes only its role.
+    const others = (t: Template) =>
+      Object.entries(t.toJSON().Resources).filter(([, r]: any) => r.Type !== 'AWS::IAM::Policy');
+    expect(others(withKey)).toEqual(others(template));
+    expect(JSON.stringify(template.toJSON())).not.toContain('kms:');
   });
 
   test('associates bot alias with Connect instance', () => {

@@ -1,5 +1,6 @@
 import { Stack } from 'aws-cdk-lib';
 import { Effect, PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { IKey } from 'aws-cdk-lib/aws-kms';
 import { CfnBot } from 'aws-cdk-lib/aws-lex';
 import { Construct } from 'constructs';
 import { AudioFillerSettings } from './AudioFiller';
@@ -32,13 +33,21 @@ export interface ConnectAgentBotLocale {
 export interface ConnectAgentBotProps {
   readonly name: string;
   readonly assistantArn: string;
+  /**
+   * The customer managed KMS key the assistant is encrypted with. The bot role gets to use it,
+   * through the assistant only. The key policy must let the account's IAM policies grant
+   * access, as the default key policy does.
+   *
+   * @default the assistant has no customer managed key
+   */
+  readonly assistantKey?: IKey;
   readonly locales: ConnectAgentBotLocale[];
   readonly connectInstanceArn: string;
 }
 
 export class ConnectAgentBot extends Bot {
   constructor(scope: Construct, id: string, props: ConnectAgentBotProps) {
-    const { name, assistantArn, locales, connectInstanceArn } = props;
+    const { name, assistantArn, assistantKey, locales, connectInstanceArn } = props;
 
     const qInConnectIntent = new Intent({
       name: 'AmazonQinConnect',
@@ -103,5 +112,17 @@ export class ConnectAgentBot extends Bot {
         resources: [`arn:aws:wisdom:${region}:${account}:session/*`],
       }),
     );
+    if (assistantKey) {
+      this.role.addToPrincipalPolicy(
+        new PolicyStatement({
+          effect: Effect.ALLOW,
+          actions: ['kms:Decrypt', 'kms:GenerateDataKey'],
+          resources: [assistantKey.keyArn],
+          conditions: {
+            StringEquals: { 'kms:ViaService': `wisdom.${region}.amazonaws.com` },
+          },
+        }),
+      );
+    }
   }
 }

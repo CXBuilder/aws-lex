@@ -8,6 +8,7 @@ export * from './ConnectAgentBot';
 export * from './ConnectLexPreflight';
 export * from './CustomVocabulary';
 export * from './BotReplica';
+export * from './IBot';
 export * from './Intent';
 export * from './LexRole';
 export * from './Locale';

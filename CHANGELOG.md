@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.7.0 (2026-12-23)
+
+- sam.frederick
+  - Added `IBot`, and `Bot.fromBotAliasArn` and `Bot.fromBotAttributes` to refer to a bot that exists already. Added `Bot.botArn`.
+  - Added `assistantKey` on `ConnectAgentBot`, for an assistant encrypted with a customer managed KMS key.
+  - `Bot` now checks `replicaRegions` at synth: one region, and the pair Lex supports for the stack's region.
+
 ## 1.6.0 (2026-12-23)
 
 - sam.frederick
