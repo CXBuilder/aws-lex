@@ -12,9 +12,18 @@ export interface LexRoleProps {
   readonly roleName?: string;
 
   /**
-   * Limits permission to write to a single log group
+   * Limits permission to write to a single log group.
+   *
+   * @default - every log group in the account, so that one role can serve several bots
    */
   readonly lexLogGroupName?: string;
+
+  /**
+   * Whether the role may write to CloudWatch Logs. Set it to false for bots without a log group.
+   *
+   * @default true
+   */
+  readonly writeLogs?: boolean;
 
   /**
    * Replica regions for Lex Global Resiliency. Grants the role permission to
@@ -34,7 +43,7 @@ export class LexRole extends Role {
 
     const { account, region } = Stack.of(this);
 
-    const { lexLogGroupName = '*', replicaRegions = [] } = props ?? {};
+    const { lexLogGroupName = '*', writeLogs = true, replicaRegions = [] } = props ?? {};
 
     const logGroupRegions = [region, ...replicaRegions];
 
@@ -46,13 +55,17 @@ export class LexRole extends Role {
             actions: ['polly:SynthesizeSpeech'],
             resources: ['*'],
           }),
-          new PolicyStatement({
-            effect: Effect.ALLOW,
-            actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
-            resources: logGroupRegions.map(
-              (r) => `arn:aws:logs:${r}:${account}:log-group:${lexLogGroupName}:log-stream:*`
-            ),
-          }),
+          ...(writeLogs
+            ? [
+                new PolicyStatement({
+                  effect: Effect.ALLOW,
+                  actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+                  resources: logGroupRegions.map(
+                    (r) => `arn:aws:logs:${r}:${account}:log-group:${lexLogGroupName}:log-stream:*`
+                  ),
+                }),
+              ]
+            : []),
           // Uncomment this if using Sentiment Analysis
           // new PolicyStatement({
           //   effect: Effect.ALLOW,
