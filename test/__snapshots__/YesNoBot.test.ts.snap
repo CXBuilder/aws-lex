@@ -392,7 +392,11 @@ exports[`YesNoBot matches snapshot 1`] = `
                 "Fn::Join": [
                   "",
                   [
-                    "arn:aws:logs:",
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":logs:",
                     {
                       "Ref": "AWS::Region",
                     },

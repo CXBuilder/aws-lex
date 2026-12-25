@@ -7,6 +7,7 @@ import {
   ServicePrincipal,
 } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
+import { partitionOf } from './utils/partition';
 
 export interface LexRoleProps {
   readonly roleName?: string;
@@ -33,6 +34,7 @@ export class LexRole extends Role {
     });
 
     const { account, region } = Stack.of(this);
+    const partition = partitionOf(this);
 
     const { lexLogGroupName = '*', replicaRegions = [] } = props ?? {};
 
@@ -50,7 +52,7 @@ export class LexRole extends Role {
             effect: Effect.ALLOW,
             actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
             resources: logGroupRegions.map(
-              (r) => `arn:aws:logs:${r}:${account}:log-group:${lexLogGroupName}:log-stream:*`
+              (r) => `arn:${partition}:logs:${r}:${account}:log-group:${lexLogGroupName}:log-stream:*`
             ),
           }),
           // Uncomment this if using Sentiment Analysis

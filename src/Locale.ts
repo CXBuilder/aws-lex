@@ -8,6 +8,7 @@ import { Construct } from 'constructs';
 import { AssistedNluSettings } from './AssistedNlu';
 import { SpeechDetectionSensitivity } from './Speech';
 import { assistedNluToCdk } from './utils/assistedNlu';
+import { partitionOf } from './utils/partition';
 
 export declare type VoiceEngine =
   | 'generative'
@@ -163,10 +164,16 @@ export class Locale {
    */
   public addPermission(scope: Construct, botId: string): void {
     const { region, account } = Stack.of(scope);
-    this.codeHook?.fn.addPermission(`lex-lambda-invoke-${this.localeId}`, {
+    const fn = this.codeHook?.fn;
+    if (!fn) {
+      return;
+    }
+    // The first bot keeps the plain id so that deployed permissions keep their logical id.
+    const id = `lex-lambda-invoke-${this.localeId}`;
+    fn.addPermission(fn.node.tryFindChild(id) ? `${id}-${scope.node.addr}` : id, {
       principal: new ServicePrincipal('lexv2.amazonaws.com'),
       action: 'lambda:InvokeFunction',
-      sourceArn: `arn:aws:lex:${region}:${account}:bot-alias/${botId}/*`,
+      sourceArn: `arn:${partitionOf(scope)}:lex:${region}:${account}:bot-alias/${botId}/*`,
     });
   }
 }

@@ -1,6 +1,6 @@
-import { Stack, Token } from 'aws-cdk-lib';
-import { RegionInfo } from 'aws-cdk-lib/region-info';
+import { Stack } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import { partitionOf } from './utils/partition';
 
 /**
  * How much background noise voice activity detection tolerates before it
@@ -33,10 +33,7 @@ export class SpeechFoundationModel {
    */
   public static arn(scope: Construct, modelId: string): string {
     const { region } = Stack.of(scope);
-    const partition = Token.isUnresolved(region)
-      ? Stack.of(scope).partition
-      : (RegionInfo.get(region).partition ?? 'aws');
-    return `arn:${partition}:bedrock:${region}::foundation-model/${modelId}`;
+    return `arn:${partitionOf(scope)}:bedrock:${region}::foundation-model/${modelId}`;
   }
 
   /**
