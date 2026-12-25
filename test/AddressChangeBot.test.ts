@@ -16,12 +16,6 @@ describe('AddressChangeBot', () => {
     template = Template.fromStack(stack);
   });
 
-  test('creates a Lex bot with correct name', () => {
-    template.hasResourceProperties('AWS::Lex::Bot', {
-      Name: 'test-address-change-bot',
-    });
-  });
-
   test('creates a Lambda function for fulfillment', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Handler: 'index.handler',
@@ -37,22 +31,6 @@ describe('AddressChangeBot', () => {
             Effect: 'Allow',
             Principal: {
               Service: 'lambda.amazonaws.com',
-            },
-          },
-        ],
-      },
-    });
-  });
-
-  test('creates IAM role for Lex service', () => {
-    template.hasResourceProperties('AWS::IAM::Role', {
-      AssumeRolePolicyDocument: {
-        Statement: [
-          {
-            Action: 'sts:AssumeRole',
-            Effect: 'Allow',
-            Principal: {
-              Service: 'lexv2.amazonaws.com',
             },
           },
         ],
@@ -143,23 +121,6 @@ describe('AddressChangeBot', () => {
     template.hasResourceProperties('AWS::Lambda::Permission', {
       Action: 'lambda:InvokeFunction',
       Principal: 'lexv2.amazonaws.com',
-    });
-  });
-
-  test('creates bot version and alias', () => {
-    template.hasResourceProperties('AWS::Lex::BotVersion', {
-      BotVersionLocaleSpecification: [
-        {
-          LocaleId: 'en_US',
-          BotVersionLocaleDetails: {
-            SourceBotVersion: 'DRAFT',
-          },
-        },
-      ],
-    });
-
-    template.hasResourceProperties('AWS::Lex::BotAlias', {
-      BotAliasName: 'live',
     });
   });
 

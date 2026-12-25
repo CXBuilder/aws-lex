@@ -4,9 +4,6 @@ import { YesNoBot } from '../test/YesNoBot';
 import { AddressChangeBot } from '../test/AddressChangeBot';
 import { throttleDeploy, ConnectAgentBot } from '../src';
 
-const speechFoundationModelArn =
-  'arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-sonic-v1:0';
-
 const app = new cdk.App();
 
 const stack = new cdk.Stack(app, 'Stack', {
@@ -32,11 +29,9 @@ throttleDeploy([
     locales: [
       {
         localeId: 'en_US',
-        speechFoundationModelArn,
       },
       {
         localeId: 'es_US',
-        speechFoundationModelArn,
       },
     ],
   }),

@@ -1,6 +1,10 @@
 import { Slot } from './Slot';
 import { CfnBot } from 'aws-cdk-lib/aws-lex';
 
+const messageGroups = (value: string) => [
+  { message: { plainTextMessage: { value } } },
+];
+
 export interface IntentProps {
   readonly name: string;
   /**
@@ -129,39 +133,20 @@ export class Intent {
       return undefined;
     }
 
-    const response: any = {};
-
-    if (this.fulfillmentPrompt) {
-      response.successResponse = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.fulfillmentPrompt,
-              },
-            },
-          },
-        ],
-        allowInterrupt: true,
-      };
-    }
-
-    if (this.fulfillmentFailurePrompt) {
-      response.failureResponse = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.fulfillmentFailurePrompt,
-              },
-            },
-          },
-        ],
-        allowInterrupt: true,
-      };
-    }
-
-    return response as CfnBot.PostFulfillmentStatusSpecificationProperty;
+    return {
+      successResponse: this.fulfillmentPrompt
+        ? {
+            messageGroupsList: messageGroups(this.fulfillmentPrompt),
+            allowInterrupt: true,
+          }
+        : undefined,
+      failureResponse: this.fulfillmentFailurePrompt
+        ? {
+            messageGroupsList: messageGroups(this.fulfillmentFailurePrompt),
+            allowInterrupt: true,
+          }
+        : undefined,
+    };
   }
 
   private getIntentConfirmationSetting():
@@ -171,39 +156,20 @@ export class Intent {
       return undefined;
     }
 
-    const response: any = {};
-
-    if (this.confirmationPrompt) {
-      response.promptSpecification = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.confirmationPrompt,
-              },
-            },
-          },
-        ],
-        maxRetries: 3,
-        allowInterrupt: true,
-      };
-    }
-
-    if (this.confirmationDeclinedPrompt) {
-      response.declinationResponse = {
-        messageGroupsList: [
-          {
-            message: {
-              plainTextMessage: {
-                value: this.confirmationDeclinedPrompt,
-              },
-            },
-          },
-        ],
-        allowInterrupt: true,
-      };
-    }
-
-    return response as CfnBot.IntentConfirmationSettingProperty;
+    return {
+      promptSpecification: this.confirmationPrompt
+        ? {
+            messageGroupsList: messageGroups(this.confirmationPrompt),
+            maxRetries: 3,
+            allowInterrupt: true,
+          }
+        : undefined,
+      declinationResponse: this.confirmationDeclinedPrompt
+        ? {
+            messageGroupsList: messageGroups(this.confirmationDeclinedPrompt),
+            allowInterrupt: true,
+          }
+        : undefined,
+    } as CfnBot.IntentConfirmationSettingProperty;
   }
 }

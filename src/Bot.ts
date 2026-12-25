@@ -10,10 +10,6 @@ import { IBucket } from 'aws-cdk-lib/aws-s3';
 import { RemovalPolicy } from 'aws-cdk-lib';
 import { CfnIntegrationAssociation } from 'aws-cdk-lib/aws-connect';
 
-/**
- * Used to configure resources which are not automatically replicated by Lex in replica regions.
- */
-
 export interface BotProps {
   /**
    * A log group will be created by default.
@@ -281,7 +277,6 @@ export class Bot extends Construct {
                 s3Bucket: {
                   s3BucketArn: audioBucket.bucketArn,
                   logPrefix: `${name}/${aliasName}`,
-                  // kmsKeyArn: 'todo'
                 },
               },
             },
