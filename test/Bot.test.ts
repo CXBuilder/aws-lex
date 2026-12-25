@@ -1,7 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
-import { Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
+import { Code, Function, IFunction, Runtime, SingletonFunction } from 'aws-cdk-lib/aws-lambda';
 import { Bucket } from 'aws-cdk-lib/aws-s3';
 import { Bot, BotReplica, ConnectAgentBot, Intent, Locale } from '../src';
 
@@ -17,7 +17,15 @@ const makeFunction = (stack: cdk.Stack) =>
     runtime: Runtime.NODEJS_22_X,
   });
 
-const makeLocales = (fn?: Function) => [
+const makeSingleton = (stack: cdk.Stack) =>
+  new SingletonFunction(stack, 'Fn', {
+    uuid: 'shared-hook',
+    code: Code.fromInline('exports.handler = async () => {};'),
+    handler: 'index.handler',
+    runtime: Runtime.NODEJS_22_X,
+  });
+
+const makeLocales = (fn?: IFunction) => [
   new Locale({
     localeId: 'en_US',
     voiceId: 'Joanna',
@@ -52,9 +60,12 @@ describe('audioBucket', () => {
   });
 });
 
-test('two bots can share a code hook function', () => {
+test.each([
+  ['function', makeFunction],
+  ['singleton function', makeSingleton],
+])('two bots can share a code hook %s', (_name, makeHook) => {
   const stack = makeStack();
-  const locales = makeLocales(makeFunction(stack));
+  const locales = makeLocales(makeHook(stack));
   const bots = ['A', 'B'].map((id) => new Bot(stack, id, { name: id, locales }));
 
   const permissions = Template.fromStack(stack).findResources('AWS::Lambda::Permission');

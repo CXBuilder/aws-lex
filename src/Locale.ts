@@ -170,7 +170,7 @@ export class Locale {
     }
     // The first bot keeps the plain id so that deployed permissions keep their logical id.
     const id = `lex-lambda-invoke-${this.localeId}`;
-    fn.addPermission(fn.node.tryFindChild(id) ? `${id}-${scope.node.addr}` : id, {
+    fn.addPermission(fn.permissionsNode.tryFindChild(id) ? `${id}-${scope.node.addr}` : id, {
       principal: new ServicePrincipal('lexv2.amazonaws.com'),
       action: 'lambda:InvokeFunction',
       sourceArn: `arn:${partitionOf(scope)}:lex:${region}:${account}:bot-alias/${botId}/*`,
