@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
+import { LogGroup } from 'aws-cdk-lib/aws-logs';
 import { LexRole } from '../src/LexRole';
 import { Bot, Intent, Locale } from '../src';
 
@@ -65,14 +66,54 @@ describe('LexRole log group permissions', () => {
   });
 });
 
+const locales = [
+  new Locale({
+    localeId: 'en_US',
+    voiceId: 'Joanna',
+    intents: [new Intent({ name: 'Yes', utterances: ['yes'] })],
+  }),
+];
+
+describe('a role for bots without a log group', () => {
+  // Every policy and role of the stack, so that a permission added elsewhere counts too.
+  const permissions = (stack: cdk.Stack) => {
+    const template = Template.fromStack(stack);
+    return JSON.stringify([
+      template.findResources('AWS::IAM::Policy'),
+      template.findResources('AWS::IAM::Role'),
+    ]);
+  };
+
+  test('a bot with logGroup: false has no logs permission, also in replica regions', () => {
+    const stack = makeStack();
+    new Bot(stack, 'Bot', { name: 'MyBot', locales, logGroup: false, replicaRegions: ['us-west-2'] });
+    expect(permissions(stack)).not.toContain('logs:');
+    // It can still speak.
+    expect(permissions(stack)).toContain('polly:SynthesizeSpeech');
+    Template.fromStack(stack).resourceCountIs('AWS::Logs::LogGroup', 0);
+  });
+
+  test('a bot with a log group of its own may write to that one', () => {
+    const stack = makeStack();
+    const logGroup = LogGroup.fromLogGroupName(stack, 'Logs', 'my-logs');
+    new Bot(stack, 'Bot', { name: 'MyBot', locales, logGroup });
+    expect(permissions(stack)).toContain('log-group:my-logs:log-stream:*');
+  });
+
+  test('writeLogs: false leaves the logs permission out', () => {
+    const stack = makeStack();
+    new LexRole(stack, 'Role', { writeLogs: false });
+    expect(permissions(stack)).not.toContain('logs:');
+  });
+
+  test('a role of its own may still write to every log group by default', () => {
+    const stack = makeStack();
+    new LexRole(stack, 'Role');
+    expect(permissions(stack)).toContain('log-group:*:log-stream:*');
+  });
+});
+
 describe('Bot passes replicaRegions through to the role policy', () => {
-  const locales = [
-    new Locale({
-      localeId: 'en_US',
-      voiceId: 'Joanna',
-      intents: [new Intent({ name: 'Yes', utterances: ['yes'] })],
-    }),
-  ];
 
   // The Bot construct passes logGroup.logGroupName (a CDK token) into LexRole,
   // so the synthesized ARN uses Fn::Join rather than a plain string. Instead of

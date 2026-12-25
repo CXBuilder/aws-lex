@@ -9012,7 +9012,7 @@
     "stability": "stable"
   },
   "homepage": "https://cxbuilder.ai",
-  "jsiiVersion": "5.9.44",
+  "jsiiVersion": "5.9.67",
   "keywords": [
     "aws",
     "cdk",
@@ -9034,6 +9034,7 @@
         "hasDefaultInterfaces": true
       }
     },
+    "tscOutDir": "dist",
     "tscRootDir": "src"
   },
   "name": "@cxbuilder/aws-lex",
@@ -9237,7 +9238,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Bot.ts",
-            "line": 201
+            "line": 202
           },
           "name": "botAliasId",
           "type": {
@@ -9252,7 +9253,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Bot.ts",
-            "line": 194
+            "line": 195
           },
           "name": "botId",
           "type": {
@@ -9267,7 +9268,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/Bot.ts",
-            "line": 187
+            "line": 188
           },
           "name": "botName",
           "type": {
@@ -9492,7 +9493,7 @@
         {
           "abstract": true,
           "docs": {
-            "remarks": "Pass in ILogGroup to customize. Disable by passing in false.",
+            "remarks": "Pass in ILogGroup to customize. Disable by passing in false: the bot's role then has no permission to write logs.",
             "stability": "stable",
             "summary": "A log group will be created by default."
           },
@@ -10402,7 +10403,7 @@
         },
         "locationInModule": {
           "filename": "src/LexRole.ts",
-          "line": 29
+          "line": 38
         },
         "parameters": [
           {
@@ -10429,7 +10430,7 @@
       "kind": "class",
       "locationInModule": {
         "filename": "src/LexRole.ts",
-        "line": 28
+        "line": 37
       },
       "name": "LexRole",
       "symbolId": "src/LexRole:LexRole"
@@ -10451,13 +10452,14 @@
         {
           "abstract": true,
           "docs": {
+            "default": "- every log group in the account, so that one role can serve several bots",
             "stability": "stable",
             "summary": "Limits permission to write to a single log group."
           },
           "immutable": true,
           "locationInModule": {
             "filename": "src/LexRole.ts",
-            "line": 17
+            "line": 19
           },
           "name": "lexLogGroupName",
           "optional": true,
@@ -10475,7 +10477,7 @@
           "immutable": true,
           "locationInModule": {
             "filename": "src/LexRole.ts",
-            "line": 23
+            "line": 32
           },
           "name": "replicaRegions",
           "optional": true,
@@ -10502,6 +10504,25 @@
           "optional": true,
           "type": {
             "primitive": "string"
+          }
+        },
+        {
+          "abstract": true,
+          "docs": {
+            "default": "true",
+            "remarks": "Set it to false for bots without a log group.",
+            "stability": "stable",
+            "summary": "Whether the role may write to CloudWatch Logs."
+          },
+          "immutable": true,
+          "locationInModule": {
+            "filename": "src/LexRole.ts",
+            "line": 26
+          },
+          "name": "writeLogs",
+          "optional": true,
+          "type": {
+            "primitive": "boolean"
           }
         }
       ],
@@ -11747,6 +11768,6 @@
       "symbolId": "src/Speech:SpeechFoundationModel"
     }
   },
-  "version": "1.5.0",
-  "fingerprint": "IMzBrABWE0KAApsV+ZDFyzBO+RtgVy/QrTJi/dY3mvM="
+  "version": "1.5.1",
+  "fingerprint": "AZfzyQqKUvhTPNhBZ5jqymGN5rpfQwn0PTowFZABmGo="
 }

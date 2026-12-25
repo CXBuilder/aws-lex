@@ -17,7 +17,7 @@ import { CfnIntegrationAssociation } from 'aws-cdk-lib/aws-connect';
 export interface BotProps {
   /**
    * A log group will be created by default.
-   * Pass in ILogGroup to customize. Disable by passing in false.
+   * Pass in ILogGroup to customize. Disable by passing in false: the bot's role then has no permission to write logs.
    */
   readonly logGroup?: ILogGroup | false;
 
@@ -113,6 +113,7 @@ export class Bot extends Construct {
       props.role ??
       new LexRole(this, 'Role', {
         lexLogGroupName: this.logGroup?.logGroupName,
+        writeLogs: this.logGroup !== undefined,
         replicaRegions,
       });
 
