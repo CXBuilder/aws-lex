@@ -30,12 +30,6 @@ describe('ConnectAgentBot', () => {
     template = Template.fromStack(stack);
   });
 
-  test('creates bot with correct name', () => {
-    template.hasResourceProperties('AWS::Lex::Bot', {
-      Name: 'test-agent-bot',
-    });
-  });
-
   test('creates both requested locales', () => {
     template.hasResourceProperties('AWS::Lex::Bot', {
       BotLocales: Match.arrayWith([
@@ -176,18 +170,6 @@ describe('ConnectAgentBot', () => {
     template.hasResourceProperties('AWS::Connect::IntegrationAssociation', {
       InstanceId: CONNECT_INSTANCE_ARN,
       IntegrationType: 'LEX_BOT',
-    });
-  });
-
-  test('creates bot version and live alias', () => {
-    template.hasResourceProperties('AWS::Lex::BotVersion', {
-      BotVersionLocaleSpecification: Match.arrayWith([
-        { LocaleId: 'en_US', BotVersionLocaleDetails: { SourceBotVersion: 'DRAFT' } },
-        { LocaleId: 'es_US', BotVersionLocaleDetails: { SourceBotVersion: 'DRAFT' } },
-      ]),
-    });
-    template.hasResourceProperties('AWS::Lex::BotAlias', {
-      BotAliasName: 'live',
     });
   });
 

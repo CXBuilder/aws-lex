@@ -370,7 +370,11 @@ exports[`AddressChangeBot matches snapshot 1`] = `
                 "Fn::Join": [
                   "",
                   [
-                    "arn:aws:logs:",
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":logs:",
                     {
                       "Ref": "AWS::Region",
                     },
@@ -427,7 +431,7 @@ exports[`AddressChangeBot matches snapshot 1`] = `
           "S3Bucket": {
             "Fn::Sub": "cdk-hnb659fds-assets-\${AWS::AccountId}-\${AWS::Region}",
           },
-          "S3Key": "925178554ba0ba8388de51d6c7d0154c5d56a4a5be5d9abca7dd6ffcae7b6a20.zip",
+          "S3Key": "ASSET_HASH.zip",
         },
         "Environment": {
           "Variables": {
@@ -490,7 +494,11 @@ exports[`AddressChangeBot matches snapshot 1`] = `
           "Fn::Join": [
             "",
             [
-              "arn:aws:lex:",
+              "arn:",
+              {
+                "Ref": "AWS::Partition",
+              },
+              ":lex:",
               {
                 "Ref": "AWS::Region",
               },

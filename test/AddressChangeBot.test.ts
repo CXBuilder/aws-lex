@@ -16,12 +16,6 @@ describe('AddressChangeBot', () => {
     template = Template.fromStack(stack);
   });
 
-  test('creates a Lex bot with correct name', () => {
-    template.hasResourceProperties('AWS::Lex::Bot', {
-      Name: 'test-address-change-bot',
-    });
-  });
-
   test('creates a Lambda function for fulfillment', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Handler: 'index.handler',
@@ -44,23 +38,14 @@ describe('AddressChangeBot', () => {
     });
   });
 
-  test('creates IAM role for Lex service', () => {
-    template.hasResourceProperties('AWS::IAM::Role', {
-      AssumeRolePolicyDocument: {
-        Statement: [
-          {
-            Action: 'sts:AssumeRole',
-            Effect: 'Allow',
-            Principal: {
-              Service: 'lexv2.amazonaws.com',
-            },
-          },
-        ],
-      },
-    });
-  });
-
   test('creates AddressChange intent with required slots', () => {
+    const slots = [
+      ['houseNumber', 'AMAZON.Number', 'What is the house or building?'],
+      ['streetName', 'AMAZON.AlphaNumeric', 'What is the street name?'],
+      ['city', 'AMAZON.City', 'What is the city?'],
+      ['state', 'AMAZON.State', 'What is the state?'],
+      ['zipCode', 'AMAZON.Number', 'What is the zip code?'],
+    ];
     template.hasResourceProperties('AWS::Lex::Bot', {
       BotLocales: Match.arrayWith([
         Match.objectLike({
@@ -73,6 +58,24 @@ describe('AddressChangeBot', () => {
                 { Utterance: 'Change address' },
                 { Utterance: 'Address change' },
               ]),
+              SlotPriorities: slots.map(([name], index) => ({
+                SlotName: name,
+                Priority: index + 1,
+              })),
+              Slots: slots.map(([name, type, prompt]) => ({
+                Name: name,
+                SlotTypeName: type,
+                ValueElicitationSetting: {
+                  SlotConstraint: 'Required',
+                  PromptSpecification: {
+                    AllowInterrupt: true,
+                    MaxRetries: 3,
+                    MessageGroupsList: [
+                      { Message: { PlainTextMessage: { Value: prompt } } },
+                    ],
+                  },
+                },
+              })),
             }),
           ]),
         }),
@@ -121,23 +124,6 @@ describe('AddressChangeBot', () => {
     });
   });
 
-  test('creates bot version and alias', () => {
-    template.hasResourceProperties('AWS::Lex::BotVersion', {
-      BotVersionLocaleSpecification: [
-        {
-          LocaleId: 'en_US',
-          BotVersionLocaleDetails: {
-            SourceBotVersion: 'DRAFT',
-          },
-        },
-      ],
-    });
-
-    template.hasResourceProperties('AWS::Lex::BotAlias', {
-      BotAliasName: 'live',
-    });
-  });
-
   test('creates correct resource counts', () => {
     template.resourceCountIs('AWS::Lex::Bot', 1);
     template.resourceCountIs('AWS::Lex::BotVersion', 1);
@@ -149,6 +135,11 @@ describe('AddressChangeBot', () => {
   });
 
   test('matches snapshot', () => {
-    expect(template.toJSON()).toMatchSnapshot();
+    const json = template.toJSON();
+    // The asset hash changes with esbuild and the sample handler, not with the library.
+    for (const id of Object.keys(template.findResources('AWS::Lambda::Function'))) {
+      json.Resources[id].Properties.Code.S3Key = 'ASSET_HASH.zip';
+    }
+    expect(json).toMatchSnapshot();
   });
 });

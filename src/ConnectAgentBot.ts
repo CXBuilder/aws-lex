@@ -6,6 +6,7 @@ import { Bot } from './Bot';
 import { Intent } from './Intent';
 import { Locale } from './Locale';
 import { SpeechDetectionSensitivity, SpeechFoundationModel } from './Speech';
+import { partitionOf } from './utils/partition';
 
 export interface ConnectAgentBotLocale {
   readonly localeId: string;
@@ -91,7 +92,7 @@ export class ConnectAgentBot extends Bot {
       new PolicyStatement({
         effect: Effect.ALLOW,
         actions: ['wisdom:SendMessage', 'wisdom:GetNextMessage'],
-        resources: [`arn:aws:wisdom:${region}:${account}:session/*`],
+        resources: [`arn:${partitionOf(this)}:wisdom:${region}:${account}:session/*`],
       }),
     );
   }

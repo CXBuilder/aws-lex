@@ -1,6 +1,5 @@
 import { Context, LexV2Event, LexV2Handler, LexV2Result } from 'aws-lambda';
 
-// Helper function to get the first interpretation
 const getInterpretation = (event: LexV2Event) => {
   if (!event.interpretations || event.interpretations.length === 0) {
     throw new Error('No interpretations found');
@@ -8,26 +7,26 @@ const getInterpretation = (event: LexV2Event) => {
   return event.interpretations[0];
 };
 
-// Helper function to get slot value
 const getSlotValue = (event: LexV2Event, slotName: string) => {
   const interpretation = getInterpretation(event);
   return interpretation.intent.slots[slotName]?.value.interpretedValue;
 };
 
-// Helper function to get intent name
 const getIntentName = (event: LexV2Event): string => {
   const interpretation = getInterpretation(event);
   return interpretation.intent.name;
 };
 
-// Helper function to get slots
 const getSlots = (event: LexV2Event) => {
   const interpretation = getInterpretation(event);
   return interpretation.intent.slots;
 };
 
-// Helper function to create a fulfilled response
-const createFulfilledResponse = (event: LexV2Event, message?: string): LexV2Result => {
+const createResponse = (
+  event: LexV2Event,
+  state: 'Fulfilled' | 'Failed',
+  message: string
+): LexV2Result => {
   const sessionAttributes = event.sessionState.sessionAttributes || {};
   const slots = getSlots(event);
   const intentName = getIntentName(event);
@@ -41,36 +40,7 @@ const createFulfilledResponse = (event: LexV2Event, message?: string): LexV2Resu
       intent: {
         slots,
         name: intentName,
-        state: 'Fulfilled',
-      },
-    },
-    messages: message
-      ? [
-          {
-            contentType: 'PlainText',
-            content: message,
-          },
-        ]
-      : undefined,
-  };
-};
-
-// Helper function to create a failed response
-const createFailedResponse = (event: LexV2Event, message: string): LexV2Result => {
-  const sessionAttributes = event.sessionState.sessionAttributes || {};
-  const slots = getSlots(event);
-  const intentName = getIntentName(event);
-
-  return {
-    sessionState: {
-      sessionAttributes,
-      dialogAction: {
-        type: 'Close',
-      },
-      intent: {
-        slots,
-        name: intentName,
-        state: 'Failed',
+        state,
       },
     },
     messages: [
@@ -93,8 +63,9 @@ export const handler: LexV2Handler = async (
   const intentName = getIntentName(event);
 
   if (intentName !== 'AddressChange') {
-    return createFailedResponse(
+    return createResponse(
       event,
+      'Failed',
       `Lambda doesnt know how to handle intent: ${intentName}`
     );
   }
@@ -110,6 +81,6 @@ export const handler: LexV2Handler = async (
   const isSuccess = await Promise.resolve(true);
 
   return isSuccess
-    ? createFulfilledResponse(event, 'Success')
-    : createFailedResponse(event, 'Validation or DB Update failed');
+    ? createResponse(event, 'Fulfilled', 'Success')
+    : createResponse(event, 'Failed', 'Validation or DB Update failed');
 };

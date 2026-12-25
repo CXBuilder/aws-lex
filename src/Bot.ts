@@ -10,10 +10,6 @@ import { IBucket } from 'aws-cdk-lib/aws-s3';
 import { RemovalPolicy } from 'aws-cdk-lib';
 import { CfnIntegrationAssociation } from 'aws-cdk-lib/aws-connect';
 
-/**
- * Used to configure resources which are not automatically replicated by Lex in replica regions.
- */
-
 export interface BotProps {
   /**
    * A log group will be created by default.
@@ -22,7 +18,8 @@ export interface BotProps {
   readonly logGroup?: ILogGroup | false;
 
   /**
-   * If provided, bot will record audio
+   * If provided, bot will record audio.
+   * If you also pass in a role, grant it write access to the bucket.
    */
   readonly audioBucket?: IBucket;
 
@@ -115,6 +112,10 @@ export class Bot extends Construct {
         lexLogGroupName: this.logGroup?.logGroupName,
         replicaRegions,
       });
+
+    if (!props.role) {
+      props.audioBucket?.grantPut(this.role);
+    }
 
     const replication = replicaRegions.length
       ? {
@@ -276,7 +277,6 @@ export class Bot extends Construct {
                 s3Bucket: {
                   s3BucketArn: audioBucket.bucketArn,
                   logPrefix: `${name}/${aliasName}`,
-                  // kmsKeyArn: 'todo'
                 },
               },
             },

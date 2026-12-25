@@ -4,6 +4,7 @@ import { ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { IFunction } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
+import { partitionOf } from './utils/partition';
 
 export interface BotReplicaProps {
   readonly botName: string;
@@ -34,7 +35,8 @@ export class BotReplica extends Construct {
   constructor(scope: Construct, id: string, props: BotReplicaProps) {
     super(scope, id);
     const { region, account } = Stack.of(scope);
-    if (props.logGroup !== false && !props.logGroup) {
+    const partition = partitionOf(scope);
+    if (props.logGroup !== false) {
       // Create log group if not provided
       new LogGroup(scope, `${id}LogGroup`, {
         logGroupName: `/aws/lex/${props.botName}`,
@@ -46,13 +48,13 @@ export class BotReplica extends Construct {
       props.handler.addPermission(`lex-lambda-invoke-${id}`, {
         principal: new ServicePrincipal('lexv2.amazonaws.com'),
         action: 'lambda:InvokeFunction',
-        sourceArn: `arn:aws:lex:${region}:${account}:bot-alias/${props.botId}/*`,
+        sourceArn: `arn:${partition}:lex:${region}:${account}:bot-alias/${props.botId}/*`,
       });
     }
     if (props.connectInstanceArn) {
       new CfnIntegrationAssociation(scope, `${id}ConnectIntegration`, {
         instanceId: props.connectInstanceArn,
-        integrationArn: `arn:aws:lex:${region}:${account}:bot-alias/${props.botId}/${props.botAliasId}`,
+        integrationArn: `arn:${partition}:lex:${region}:${account}:bot-alias/${props.botId}/${props.botAliasId}`,
         integrationType: 'LEX_BOT',
       });
     }
