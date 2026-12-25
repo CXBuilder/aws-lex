@@ -61,6 +61,13 @@ describe('AddressChangeBot', () => {
   });
 
   test('creates AddressChange intent with required slots', () => {
+    const slots = [
+      ['houseNumber', 'AMAZON.Number', 'What is the house or building?'],
+      ['streetName', 'AMAZON.AlphaNumeric', 'What is the street name?'],
+      ['city', 'AMAZON.City', 'What is the city?'],
+      ['state', 'AMAZON.State', 'What is the state?'],
+      ['zipCode', 'AMAZON.Number', 'What is the zip code?'],
+    ];
     template.hasResourceProperties('AWS::Lex::Bot', {
       BotLocales: Match.arrayWith([
         Match.objectLike({
@@ -73,6 +80,24 @@ describe('AddressChangeBot', () => {
                 { Utterance: 'Change address' },
                 { Utterance: 'Address change' },
               ]),
+              SlotPriorities: slots.map(([name], index) => ({
+                SlotName: name,
+                Priority: index + 1,
+              })),
+              Slots: slots.map(([name, type, prompt]) => ({
+                Name: name,
+                SlotTypeName: type,
+                ValueElicitationSetting: {
+                  SlotConstraint: 'Required',
+                  PromptSpecification: {
+                    AllowInterrupt: true,
+                    MaxRetries: 3,
+                    MessageGroupsList: [
+                      { Message: { PlainTextMessage: { Value: prompt } } },
+                    ],
+                  },
+                },
+              })),
             }),
           ]),
         }),
@@ -149,6 +174,11 @@ describe('AddressChangeBot', () => {
   });
 
   test('matches snapshot', () => {
-    expect(template.toJSON()).toMatchSnapshot();
+    const json = template.toJSON();
+    // The asset hash changes with esbuild and the sample handler, not with the library.
+    for (const id of Object.keys(template.findResources('AWS::Lambda::Function'))) {
+      json.Resources[id].Properties.Code.S3Key = 'ASSET_HASH.zip';
+    }
+    expect(json).toMatchSnapshot();
   });
 });
